@@ -33,7 +33,8 @@
   day to day, with a tick at each. Holding the Odd box still lifts the row
   to move it.
 - 1F's short wing in the 3D school is one room, the MYP Library, and
-  台東服務社 meets there.
+  台東服務社 meets there. Scout Club's room reads "1F", and the 3D school
+  lights the west end of 1F's long wing for it.
 - "Colour" is spelled "color" in the app.
 - Pulling the page down past the top no longer floods the top with light.
 

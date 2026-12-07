@@ -43,7 +43,7 @@ enum SchoolMap {
         /// Where on its floor, when the plan knows.
         let area: Area?
 
-        /// "HS3", the name without its floor.
+        /// "HS3", the name without its floor; "1F" for a room that goes by its floor alone.
         var shortName: String {
             let words = name.split(separator: " ")
             guard let first = words.first, SchoolMap.floor(in: String(first)) != nil, words.count > 1 else { return name }
@@ -76,6 +76,8 @@ enum SchoolMap {
     static let rooms: [Room] = [
         Room(name: "1F HS9 10B", floor: 0, area: classrooms[2]),
         Room(name: "1F MYP Library", floor: 0, area: library),
+        // the Scout Club's, at the west end of the long wing, by the side stair; it goes by its floor alone
+        Room(name: "1F", floor: 0, area: classrooms[0]),
         Room(name: "2F HS8 10A", floor: 1, area: classrooms[2]),
         Room(name: "2F DP Chi Lib", floor: 1, area: wingRooms[1]),
         Room(name: "3F HS6 9A", floor: 2, area: classrooms[1]),
@@ -98,6 +100,8 @@ enum SchoolMap {
     static func room(named text: String) -> Room? {
         let words = tokens(text)
         guard !words.isEmpty else { return nil }
+        // a room the plan knows by exactly this name: "1F" alone is the Scout Club's
+        if let exact = rooms.first(where: { tokens($0.name) == words }) { return exact }
         let level = SchoolMap.floor(in: words[0])
         let rest = level == nil ? words : Array(words.dropFirst())
 

@@ -259,7 +259,7 @@ enum Timetable {
     /// departure from the userscript: the timetable's "G: Agency [EE, CAS, CC]"
     /// block is shown as Guidance, here and in every widget.
     /// Where a club meets when the school map knows better than what was typed for it.
-    static let clubRooms = ["台東服務社": "1F MYP Library"]
+    static let clubRooms = ["台東服務社": "1F MYP Library", "Scout Club": "1F"]
 
     static func displayName(_ subject: String) -> String {
         if subject.hasPrefix("G: Agency") { return "Guidance" }

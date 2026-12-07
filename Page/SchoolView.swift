@@ -117,7 +117,7 @@ struct SchoolView: View {
 
     private var caption: String {
         guard let room else { return "Kuei Shan" }
-        return "\(room.floorName) · \(room.shortName)"
+        return room.shortName == room.floorName ? room.floorName : "\(room.floorName) · \(room.shortName)"
     }
 
     private var detail: String {
@@ -132,7 +132,7 @@ struct SchoolView: View {
                 chip("Whole school", for: nil)
                 ForEach(rooms, id: \.self) { name in
                     let room = SchoolMap.room(named: name)
-                    chip(room.map { "\($0.floorName) \($0.shortName)" } ?? name, for: name)
+                    chip(room.map { $0.shortName == $0.floorName ? $0.floorName : "\($0.floorName) \($0.shortName)" } ?? name, for: name)
                 }
             }
             .padding(.horizontal, 20)
