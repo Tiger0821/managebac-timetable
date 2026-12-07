@@ -29,6 +29,8 @@
   homework. Its other menu item is now "Location".
 - Settings › Day › Show breaks hides the short breaks; lunch stays. The
   round cup button at the end of the day picker does the same.
+- Short breaks are in bright red, each on a small branch curling off the
+  timeline's line, as Glow's first timeline had them.
 - Hold the day track and slide along it: the pill follows the finger from
   day to day, with a tick at each. Holding the Odd box still lifts the row
   to move it.

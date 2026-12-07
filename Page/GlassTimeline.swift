@@ -398,21 +398,30 @@ private struct TimelineBreak: View {
         .background(short ? Color.clear : Color.white.opacity(0.12), in: .rect(cornerRadius: 12, style: .continuous))
     }
 
-    /// The gap any other time: small and grey, or lunch's faint bar.
+    /// The breaks' own red, the same whatever the key.
+    static let red = Color(red: 1, green: 0x5A / 255, blue: 0x52 / 255)
+
+    /// The gap any other time: a short break in red on a branch, or lunch's faint bar.
     @ViewBuilder
     private func off(short: Bool) -> some View {
         if short {
-            // ruled across, so it reads as the gap between two classes and not
-            // as a third line of the one above it
+            // on a small branch curling off the line, and ruled across, so it reads as
+            // the gap between two classes and not as a third line of the one above it
             HStack(spacing: 8) {
                 Text("\(segment.title) · \(segment.minutes) min")
                     .font(.light(.caption))
                     .fixedSize()
                 Rectangle()
                     .frame(height: 1)
-                    .opacity(0.3)
+                    .opacity(0.35)
             }
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Self.red)
+            .background(alignment: .leading) {
+                Branch()
+                    .stroke(Self.red.opacity(0.75), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                    .frame(width: GlassTimeline.gutter / 2 + GlassTimeline.gap - 4)
+                    .offset(x: -(GlassTimeline.gutter / 2 + GlassTimeline.gap))
+            }
         } else {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(segment.title)
@@ -426,6 +435,19 @@ private struct TimelineBreak: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(.white.opacity(0.07), in: .rect(cornerRadius: 12, style: .continuous))
         }
+    }
+}
+
+/// From the line at the left edge, down and round to the right, ending level with the middle.
+private struct Branch: Shape {
+    func path(in rect: CGRect) -> Path {
+        let radius = min(9, rect.width - 2, rect.midY)
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.midY - radius - 2))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.midY - radius))
+        path.addQuadCurve(to: CGPoint(x: rect.minX + radius, y: rect.midY), control: CGPoint(x: rect.minX, y: rect.midY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        return path
     }
 }
 
