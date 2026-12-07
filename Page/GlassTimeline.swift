@@ -413,9 +413,14 @@ private struct TimelineBreak: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .foregroundStyle(Self.red)
             .background(alignment: .leading) {
-                Branch()
-                    .stroke(Self.red.opacity(0.75), style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                    .frame(width: GlassTimeline.gutter / 2 + GlassTimeline.gap - 4)
+                ZStack {
+                    Branch()
+                        .stroke(Self.red.opacity(0.75), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                    // and a tiny dot on the line where it leaves
+                    Knot()
+                        .fill(Self.red)
+                }
+                .frame(width: GlassTimeline.gutter / 2 + GlassTimeline.gap - 4)
                     .offset(x: -(GlassTimeline.gutter / 2 + GlassTimeline.gap))
             }
         } else {
@@ -436,14 +441,26 @@ private struct TimelineBreak: View {
 
 /// From the line at the left edge, down and round to the right, ending level with the middle.
 private struct Branch: Shape {
+    /// How tight it turns.
+    static func radius(in rect: CGRect) -> CGFloat { min(9, rect.width - 2, rect.midY) }
+
     func path(in rect: CGRect) -> Path {
-        let radius = min(9, rect.width - 2, rect.midY)
+        let radius = Self.radius(in: rect)
         var path = Path()
         path.move(to: CGPoint(x: rect.minX, y: rect.midY - radius - 2))
         path.addLine(to: CGPoint(x: rect.minX, y: rect.midY - radius))
         path.addQuadCurve(to: CGPoint(x: rect.minX + radius, y: rect.midY), control: CGPoint(x: rect.minX, y: rect.midY))
         path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
         return path
+    }
+}
+
+/// The tiny dot on the line where a branch leaves it.
+private struct Knot: Shape {
+    func path(in rect: CGRect) -> Path {
+        let size: CGFloat = 5
+        let y = rect.midY - Branch.radius(in: rect)
+        return Path(ellipseIn: CGRect(x: rect.minX - size / 2, y: y - size / 2, width: size, height: size))
     }
 }
 

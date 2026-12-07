@@ -30,8 +30,9 @@
 - Settings › Day › Show breaks hides the short breaks; lunch stays. The
   round cup button at the end of the day picker does the same.
 - Short breaks are in bright red, each on a small branch curling off the
-  timeline's line, as Glow's first timeline had them, with no rule running
-  on after the words.
+  timeline's line, as Glow's first timeline had them, with a tiny red dot
+  on the line where the branch leaves it and no rule running on after the
+  words.
 - Hold the day track and slide along it: the pill follows the finger from
   day to day, with a tick at each. Holding the Odd box still lifts the row
   to move it.
