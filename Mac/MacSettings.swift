@@ -57,7 +57,7 @@ struct MacSettings: View {
                     .focusEffectDisabled()
                 }
                 Text(look == .glassmorphism
-                     ? "Spotify Wrapped \u{2019}26 in glass: near-black, every word in one key colour, and the colour glowing through frosted boxes from the top and bottom of the window. The same look as on the iPhone."
+                     ? "Spotify Wrapped \u{2019}26 in glass: near-black, every word in one key color, and the color glowing through frosted boxes from the top and bottom of the window. The same look as on the iPhone."
                      : backdrop == .sky
                      ? "The weather outside as pixel art, the sun or the moon, the clouds and the rain, as on the iPhone."
                      : "The window becomes a pane of glass that the desktop and the windows behind it shine through. Transparency is how much of them comes through, and Blur how soft they are. With Reduce Transparency on in Accessibility, the glass stays solid.")

@@ -46,7 +46,7 @@ enum PageLook: String, CaseIterable, Identifiable {
     var detail: String {
         switch self {
         case .pixel: "The sky, as it was"
-        case .glassmorphism: "Dark, lit in one colour"
+        case .glassmorphism: "Dark, lit in one color"
         }
     }
 
@@ -381,7 +381,7 @@ struct KeyPicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Key colour")
+            Text("Key color")
                 .font(.light(.footnote))
                 .tracking(0.6)
                 .foregroundStyle(.secondary)
@@ -408,7 +408,7 @@ struct KeyPicker: View {
        colour. */
     private var own: some View {
         let chosen = selection.isOwn
-        let well = ColorPicker("Your own key colour", selection: picked, supportsOpacity: false)
+        let well = ColorPicker("Your own key color", selection: picked, supportsOpacity: false)
             .labelsHidden()
             .scaleEffect(1.3)
             .frame(width: 30, height: 30)

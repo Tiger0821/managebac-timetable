@@ -13,7 +13,8 @@ import Foundation
    grand stair, in the middle of the long wing, runs from 1F to 5F, with two
    classrooms each side of it. 6F has no grand stair: its long wing is the
    MPR (the west half), the DP VA Studio, then the MYP Studio by the slide,
-   and its short wing is one big room, the DP Library.
+   and its short wing is one big room, the DP Library. 1F's short wing is
+   one big room too, the MYP Library.
 
    Which classroom of a floor each room is, below 6F, is a best guess:
    change a room's place here and the model follows. */
@@ -69,11 +70,12 @@ enum SchoolMap {
 
     /// Every room's place on a floor, named or not.
     static func spaces(on floor: Int) -> [Area] {
-        floor == floors - 1 ? [mpr, vaStudio, mypStudio, library] : classrooms + wingRooms
+        floor == floors - 1 ? [mpr, vaStudio, mypStudio, library] : floor == 0 ? classrooms + [library] : classrooms + wingRooms
     }
 
     static let rooms: [Room] = [
         Room(name: "1F HS9 10B", floor: 0, area: classrooms[2]),
+        Room(name: "1F MYP Library", floor: 0, area: library),
         Room(name: "2F HS8 10A", floor: 1, area: classrooms[2]),
         Room(name: "2F DP Chi Lib", floor: 1, area: wingRooms[1]),
         Room(name: "3F HS6 9A", floor: 2, area: classrooms[1]),

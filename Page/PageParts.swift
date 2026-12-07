@@ -758,11 +758,16 @@ struct DayPicker: View {
             .buttonStyle(.plain)
             .accessibilityLabel(Timetable.weekName(week))
             .accessibilityHint("Shows the \(Timetable.weekName(1 - week).lowercased())")
-            ForEach(0..<5, id: \.self) { weekday in
-                dayButton(week * 5 + weekday)
+            // the five days in one track, the day shown a pill of the key that slides along it
+            HStack(spacing: 0) {
+                ForEach(0..<5, id: \.self) { weekday in
+                    dayButton(week * 5 + weekday)
+                }
             }
+            .padding(Self.trackInset)
+            .background(style.bareDay ? style.key.panel : Wrapped.scrim, in: chip)
         }
-        /* Under Glow only the chips move when a day is picked. The list under
+        /* Under Glow only the pill moves when a day is picked. The list under
            them is swapped at once, as a tab is: animated, a shorter day slid
            the box under it up from the bottom edge, which read as a sheet
            popping up. */
@@ -779,8 +784,10 @@ struct DayPicker: View {
     /// A chip's corner: concentric with the box's, the box's padding less round;
     /// out of a box, a little rounder than the chip is tall is wide.
     private var chip: RoundedRectangle {
-        RoundedRectangle(cornerRadius: style.bareDay ? 14 : style.innerRadius(0, gap: Self.inset), style: .continuous)
+        RoundedRectangle(cornerRadius: chipRadius, style: .continuous)
     }
+
+    private var chipRadius: CGFloat { style.bareDay ? 14 : style.innerRadius(0, gap: Self.inset) }
 
     private var pixelBody: some View {
         VStack(spacing: 6) {
@@ -808,6 +815,9 @@ struct DayPicker: View {
 
     /// The box's padding round the chips.
     static let inset: CGFloat = 10
+    /// Under Glow, the track's padding round the pill.
+    static let trackInset: CGFloat = 4
+    @Namespace private var pill
 
     /// Larger on a Mac, where the picker is a window's half and not a
     /// phone's width, and the days read small across it.
@@ -843,13 +853,17 @@ struct DayPicker: View {
                         .fill(day == today ? AnyShapeStyle(.foreground) : AnyShapeStyle(.clear))
                         .frame(width: 4, height: 4)
                 }
-                .frame(maxWidth: .infinity, minHeight: Self.big ? 46 : 44)
-                    // the day shown filled in white, the rest white on the dark, a day off
-                    // greyed: the key is the Next box's and its light's alone
+                .frame(maxWidth: .infinity, minHeight: (Self.big ? 46 : 44) - 2 * Self.trackInset)
+                    // the day shown on a pill of the key, the rest white on the track, a day off greyed
                     .foregroundStyle(isShown ? Wrapped.onKey : holiday != nil ? Color.white.opacity(0.4) : .white)
-                    // on the page itself, the boxes' raised ground; in a box, darker than it
-                    .background(isShown ? Color.white : style.bareDay ? style.key.panel : Wrapped.scrim, in: chip)
-                    .contentShape(chip)
+                    .background {
+                        if isShown {
+                            RoundedRectangle(cornerRadius: max(4, chipRadius - Self.trackInset), style: .continuous)
+                                .fill(style.keyColor)
+                                .matchedGeometryEffect(id: "pill", in: pill)
+                        }
+                    }
+                    .contentShape(.rect)
             } else {
                 VStack(spacing: 3) {
                     Text(week == 0 ? "\(weekday + 1)" : Timetable.dayNames[weekday])

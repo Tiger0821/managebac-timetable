@@ -258,9 +258,14 @@ enum Timetable {
     /// trailing "-N" stays, so Eng B-2 is still Eng B-2 (ttName). The one
     /// departure from the userscript: the timetable's "G: Agency [EE, CAS, CC]"
     /// block is shown as Guidance, here and in every widget.
+    /// Where a club meets when the school map knows better than what was typed for it.
+    static let clubRooms = ["台東服務社": "1F MYP Library"]
+
     static func displayName(_ subject: String) -> String {
         if subject.hasPrefix("G: Agency") { return "Guidance" }
         var s = spelled(subject)
+        // "G: Weekly Alignment" is "Weekly Alignment" wherever it is written
+        if s.hasPrefix("G: ") { s = String(s.dropFirst(3)) }
         if s.hasPrefix("DP ") { s = String(s.dropFirst(3)).trimmingCharacters(in: .whitespaces) }
         if s.hasPrefix("TOK-"), s.dropFirst(4).allSatisfy(\.isNumber) { s = "TOK" }
         return s
@@ -358,7 +363,8 @@ enum Timetable {
             if let club = profile.clubs.first(where: { $0.subject == taught[i].subject && ($0.week == nil || $0.week == week) }) {
                 taught[i].subject = club.name
                 taught[i].staff = club.staff.isEmpty ? [] : [club.staff]
-                taught[i].rooms = club.room.isEmpty ? [] : [club.room]
+                let room = Self.clubRooms[club.name] ?? club.room
+                taught[i].rooms = room.isEmpty ? [] : [room]
             } else if taught[i].staff.count > 3 {
                 // a slot shared by all the clubs lists every one's teacher and room, which says nothing about yours
                 taught[i].staff = []

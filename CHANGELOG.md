@@ -20,6 +20,17 @@
 - A long class name, room or teacher is never cut short with "…": it is
   set in a narrower cut of the same face (standard, then condensed, then
   compressed) until it fits.
+- The day picker is one track: the five days in it, and the day shown a
+  pill of your key color that slides along it. The Odd/Even box is as it was.
+- The day's first class has its room, and under it the teacher in
+  brackets: "(Benedikt Gottschlich)".
+- "G: Weekly Alignment" is "Weekly Alignment" everywhere.
+- The homework badge is off the timeline rows; hold a row for its
+  homework. Its other menu item is now "Location".
+- Settings › Day › Show breaks hides the short breaks; lunch stays.
+- 1F's short wing in the 3D school is one room, the MYP Library, and
+  台東服務社 meets there.
+- "Colour" is spelled "color" in the app.
 - Pulling the page down past the top no longer floods the top with light.
 
 ## 2.4 — Glow: the light is alive

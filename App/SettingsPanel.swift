@@ -13,6 +13,7 @@ struct SettingsPanel: View {
     /// Open setup again, to change the name, the form or the classes.
     let edit: () -> Void
     let close: () -> Void
+    @AppStorage(GlassTimeline.showsBreaksKey) private var showsBreaks = true
     @AppStorage("boxOrder") private var savedOrder = ""
     @AppStorage("classReminders") private var reminders = true
     @AppStorage(ClassReminders.leadsKey) private var leads = ClassReminders.standard
@@ -48,7 +49,21 @@ struct SettingsPanel: View {
                         LookChoice()
                         Text(look == .pixel
                              ? "The weather outside as pixel art, behind Liquid Glass boxes."
-                             : "Spotify Wrapped \u{2019}26 in glass: near-black, the words in white, the day picked and the boxes\u{2019} titles in one key colour, and the colour glowing through frosted boxes from the top and bottom of the screen. The widgets and the Lock Screen follow it; the Apple Watch and the iPad's idle room stay pixel art.")
+                             : "Spotify Wrapped \u{2019}26 in glass: near-black, the words in white, the day picked and the boxes\u{2019} titles in one key color, and the color glowing through frosted boxes from the top and bottom of the screen. The widgets and the Lock Screen follow it; the Apple Watch and the iPad's idle room stay pixel art.")
+                    }
+
+                    if style.isGlass {
+                        SettingsSection("Day", symbol: "list.bullet") {
+                            Toggle(isOn: $showsBreaks) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Show breaks")
+                                        .font(.body.weight(.semibold))
+                                        .foregroundStyle(.primary)
+                                    Text(showsBreaks ? "Each short break between classes, and its minutes."
+                                                     : "Classes follow one another. Lunch is still shown.")
+                                }
+                            }
+                        }
                     }
 
                     SettingsSection("Lock Screen", symbol: "lock.iphone") {

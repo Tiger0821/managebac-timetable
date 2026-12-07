@@ -23,7 +23,11 @@ struct GlassTimeline: View {
     let now: Date
     /// Whether the page is on this day by itself, following the clock (today, or the next school day once today's are done).
     var upNext = false
+    /// Whether the short breaks between classes are listed (Settings); lunch always is.
+    @AppStorage(GlassTimeline.showsBreaksKey) private var showsBreaks = true
     @Environment(\.pageStyle) private var style
+
+    static let showsBreaksKey = "showsBreaks"
 
     /// The column the line and its dots run down, and the gap either side of it.
     static let gutter: CGFloat = 20
@@ -78,7 +82,7 @@ struct GlassTimeline: View {
                                   marked: stop.id == marked, showsStaff: stop.id == lessons.first?.id,
                                   minutesLeft: Int((Double(stop.end) - minute).rounded(.up)),
                                   progress: isNow ? (minute - Double(stop.start)) / Double(stop.end - stop.start) : 0)
-                } else {
+                } else if showsBreaks || stop.first.title != "Break" {
                     let isNow = live && Double(stop.start) <= minute && minute < Double(stop.end)
                     TimelineBreak(segment: stop.first, isNow: isNow,
                                   minutesLeft: Int((Double(stop.end) - minute).rounded(.up)),
@@ -270,16 +274,8 @@ private struct TimelineClass: View {
                             }
                         }
                         .alignmentGuide(.nameMiddle) { $0[VerticalAlignment.center] }
-                        HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            details(first)
-                            Spacer(minLength: 0)
-                            Button {
-                                showsHomework = true
-                            } label: {
-                                HomeworkBadge(segment: segment, tint: .white)
-                            }
-                            .buttonStyle(.plain)
-                        }
+                        // no homework badge: held, the row has its homework
+                        details(first)
                     }
                     // a block of options: each of the others under the first, on the same length
                     ForEach(Array(lessons.dropFirst().enumerated()), id: \.offset) { _, lesson in
@@ -310,7 +306,7 @@ private struct TimelineClass: View {
                 Button {
                     showsSchool = true
                 } label: {
-                    Label("Where it is in school", systemImage: "building.2")
+                    Label("Location", systemImage: "building.2")
                 }
             }
         }
@@ -323,15 +319,22 @@ private struct TimelineClass: View {
         }
     }
 
-    /// The room, and on the day's first class the teacher, in the light grey under a name.
+    /* The room in the light grey under a name, as on every class; and on the
+       day's first class, the teacher on a line of their own under it, in
+       brackets: "(Benedikt Gottschlich)". Narrower if it must be, never cut. */
     @ViewBuilder
     private func details(_ lesson: Lesson) -> some View {
         let staff = showsStaff ? lesson.staff.joined(separator: ", ") : ""
-        let words = [lesson.room, staff].filter { !$0.isEmpty }
-        if !words.isEmpty {
-            // all of it, narrower if it must be: "5F HS3 · Benedikt Gottschlich", not "Benedikt Got…"
-            NarrowingText(text: words.joined(separator: " · "), font: { .system(.subheadline).width($0) })
-                .foregroundStyle(.secondary)
+        if !lesson.room.isEmpty || !staff.isEmpty {
+            VStack(alignment: .leading, spacing: 3) {
+                if !lesson.room.isEmpty {
+                    NarrowingText(text: lesson.room, font: { .system(.subheadline).width($0) })
+                }
+                if !staff.isEmpty {
+                    NarrowingText(text: "(\(staff))", font: { .system(.subheadline).width($0) })
+                }
+            }
+            .foregroundStyle(.secondary)
         }
     }
 }
