@@ -868,9 +868,10 @@ struct DayPicker: View {
         Button {
             showsBreaks.toggle()
         } label: {
-            Image(systemName: "cup.and.saucer.fill")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.white.opacity(showsBreaks ? 1 : 0.35))
+            // in Wrapped's heat-map finish while the breaks are shown; gone cold, grey and faint, while they are hidden
+            ThermalSymbol(symbol: "cup.and.saucer.fill", key: style.key, size: 28)
+                .saturation(showsBreaks ? 1 : 0)
+                .opacity(showsBreaks ? 1 : 0.4)
                 .frame(width: Self.big ? 46 : 44, height: Self.big ? 46 : 44)
                 .background(.white.opacity(showsBreaks ? 0.16 : 0.04), in: .circle)
                 .overlay { Circle().strokeBorder(.white.opacity(0.14), lineWidth: 1) }
@@ -1011,6 +1012,50 @@ private struct HoldAndSlide: UIGestureRecognizerRepresentable {
     }
 }
 #endif
+
+/* A symbol finished as Wrapped finishes its objects (the video's After
+   Effects Colorama trick): the shape is softened and its depth read off
+   through the key's ramp, so it is coolest at its rim and hottest where it
+   is thickest, then cut back to its own sharp outline, with the ramp's
+   darkest colour left glowing round it. The hotter bands sit a little up
+   and to the left, so it looks lit from there. */
+private struct ThermalSymbol: View {
+    let symbol: String
+    let key: WrappedKey
+    let size: CGFloat
+
+    /// Where each of the ramp's colours after the first begins, by how solid the softened shape is.
+    private static let bands: [Double] = [0.001, 0.5, 0.62, 0.72, 0.8, 0.87, 0.93]
+
+    var body: some View {
+        let ramp = key.ramp.map { Color(.sRGB, red: $0.x, green: $0.y, blue: $0.z) }
+        let glyph = Image(systemName: symbol).font(.system(size: size * 0.7, weight: .heavy))
+        ZStack {
+            // the dark glow round it
+            glyph.foregroundStyle(ramp[0]).blur(radius: size * 0.09)
+            glyph.foregroundStyle(ramp[0]).blur(radius: size * 0.04)
+            Canvas { context, canvas in
+                guard let shape = context.resolveSymbol(id: 0) else { return }
+                let middle = CGPoint(x: canvas.width / 2, y: canvas.height / 2)
+                for (band, color) in ramp.dropFirst().enumerated() {
+                    var layer = context
+                    layer.addFilter(.alphaThreshold(min: Self.bands[band], color: color))
+                    layer.addFilter(.blur(radius: size * 0.055))
+                    layer.drawLayer { layer in
+                        layer.translateBy(x: -Double(band) * size * 0.007, y: -Double(band) * size * 0.011)
+                        layer.draw(shape, at: middle)
+                    }
+                }
+            } symbols: {
+                // solid, so the softened shape's depth runs all the way to one
+                glyph.foregroundStyle(.black).tag(0)
+            }
+            .mask(glyph)
+        }
+        .frame(width: size * 1.25, height: size * 1.25)
+        .accessibilityHidden(true)
+    }
+}
 
 extension Snapshot {
     /* The day the page is on when left to follow the clock: the one the

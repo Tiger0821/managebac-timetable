@@ -28,7 +28,9 @@
 - The homework badge is off the timeline rows; hold a row for its
   homework. Its other menu item is now "Location".
 - Settings › Day › Show breaks hides the short breaks; lunch stays. The
-  round cup button at the end of the day picker does the same.
+  round cup button at the end of the day picker does the same. Its cup has
+  the heat-map finish of Glow's first icons, in the key color, while the
+  breaks are shown, and goes cold and grey while they are hidden.
 - Short breaks are in bright red, each on a small branch curling off the
   timeline's line, as Glow's first timeline had them, with a tiny red dot
   on the line where the branch leaves it and no rule running on after the
