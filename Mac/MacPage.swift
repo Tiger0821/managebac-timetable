@@ -206,8 +206,9 @@ struct MacPage: View {
                 Task { await homework.refresh() }
             }
         }
-        // the widgets on the desktop are drawn in the look too
-        .onChange(of: style, initial: true) {
+        // the widgets on the desktop are drawn in the look too, once it has settled
+        .task(id: style) {
+            guard (try? await Task.sleep(for: .milliseconds(600))) != nil else { return }
             if SharedLook.save(style.isGlass ? style.key : nil) {
                 WidgetCenter.shared.reloadAllTimelines()
             }

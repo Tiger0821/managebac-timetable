@@ -1,4 +1,10 @@
 import SwiftUI
+import CoreText
+#if canImport(UIKit)
+import UIKit
+#else
+import AppKit
+#endif
 
 /* What the phone and the Mac both put on the page: the date and the time,
    whose timetable it is with the weather beside it, the class that is on,
@@ -327,6 +333,58 @@ struct HolidayCard: View {
     }
 }
 
+/* A number in the heavy, wide face drawn hollow: each figure is cut out
+   of the box it is in (`CutOut`, `BoxSurface`), so the page itself shows
+   through it, its light moving past as the page scrolls, with a thin
+   outline, in the foreground style, to keep it read on the dark. `size`
+   is the font's, as for a Text; the frame is the figures' own, foot to
+   cap. */
+struct HollowNumber: View {
+    let text: String
+    let size: CGFloat
+
+    var body: some View {
+        let figures = Self.outline(text, size: size)
+        let line = max(1.25, size * 0.03)
+        figures.path
+            .stroke(style: StrokeStyle(lineWidth: line, lineJoin: .round))
+            .frame(width: figures.width, height: figures.height)
+            .anchorPreference(key: CutOutKey.self, value: .bounds) { [CutOut(bounds: $0, path: figures.path)] }
+            .padding(line / 2)
+            .accessibilityElement()
+            .accessibilityLabel(text)
+    }
+
+    /// The figures' outlines at `size`, sat with their caps on the top edge, and how wide and tall they are.
+    private static func outline(_ text: String, size: CGFloat) -> (path: Path, width: CGFloat, height: CGFloat) {
+        #if canImport(UIKit)
+        let font = UIFont.systemFont(ofSize: size, weight: .black, width: .expanded) as CTFont
+        #else
+        let font = NSFont.systemFont(ofSize: size, weight: .black, width: .expanded) as CTFont
+        #endif
+        let attributed = NSAttributedString(string: text, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font])
+        let line = CTLineCreateWithAttributedString(attributed)
+        var path = Path()
+        for run in (CTLineGetGlyphRuns(line) as? [CTRun]) ?? [] {
+            let count = CTRunGetGlyphCount(run)
+            var glyphs = [CGGlyph](repeating: 0, count: count)
+            var places = [CGPoint](repeating: .zero, count: count)
+            CTRunGetGlyphs(run, CFRange(location: 0, length: count), &glyphs)
+            CTRunGetPositions(run, CFRange(location: 0, length: count), &places)
+            for (glyph, place) in zip(glyphs, places) {
+                if let figure = CTFontCreatePathForGlyph(font, glyph, nil) {
+                    path.addPath(Path(figure), transform: CGAffineTransform(translationX: place.x, y: place.y))
+                }
+            }
+        }
+        // the font's y runs up from the baseline; the view's down from the tops of the figures
+        let cap = CTFontGetCapHeight(font)
+        let flipped = path.applying(CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: cap))
+        let width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
+        return (flipped, width, cap)
+    }
+}
+
 /// The count, large: "6 days", or the clock running down once it is under one.
 struct CountdownBadge: View {
     let countdown: Countdown
@@ -346,8 +404,8 @@ struct CountdownBadge: View {
                     Text(timerInterval: now...start, countsDown: true)
                         .font(.system(size: 34, weight: .black).width(.expanded).monospacedDigit())
                 case .days(let days):
-                    Text("\(days)")
-                        .font(.system(size: 46, weight: .black).width(.expanded))
+                    // hollow: the figure's outline only, the box showing through
+                    HollowNumber(text: "\(days)", size: 46)
                 }
             }
             .lineLimit(1)
@@ -852,7 +910,7 @@ struct DayCard: View {
             header
                 .offset(y: pinned)
                 .zIndex(1)
-            DayList(day: day, live: day == today, now: now, dayOff: dayOff)
+            DayList(day: day, live: day == today, now: now, dayOff: dayOff, upNext: day == snapshot.followedDay)
                 .mask(alignment: .top) { Rectangle().padding(.top, pinned) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1105,6 +1163,25 @@ struct DayOffNotice: View {
     }
 }
 
+/* Under Glow, each of the fortnight's days laid out unseen under the one
+   shown, so the list is always as tall as the longest of them and the
+   boxes under it stay where they are as days are picked. (Picking a
+   shorter day slid the next box up from the bottom edge, which read as a
+   sheet popping up.) Laid out again only if the timetable changes. */
+private struct LongestDay: View, Equatable {
+    let lines: [[Segment]]
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            ForEach(lines.indices, id: \.self) { index in
+                GlassTimeline(line: lines[index], live: false, now: .distantPast)
+            }
+        }
+        .hidden()
+        .accessibilityHidden(true)
+    }
+}
+
 /// One day, in order. When it is today, what's done is greyed back and the
 /// block running now fills across as it runs down. A day off for a holiday
 /// has none of it: the cycle's classes for that day are not on, and are
@@ -1114,11 +1191,30 @@ struct DayList: View {
     let live: Bool
     let now: Date
     var dayOff: DayOff?
+    /// Whether this is the day the page follows the clock to, today or the next school day: its next class is marked.
+    var upNext = false
     /// Whether a day off has its usual classes listed under its notice.
     @State private var showsUsual = false
     @Environment(\.pageStyle) private var style
 
     var body: some View {
+        if style.isGlass {
+            // as tall as the longest day whichever is shown, so the boxes under it stay put
+            ZStack(alignment: .top) {
+                LongestDay(lines: Self.distinct(Timetable.lines)).equatable()
+                content
+            }
+        } else {
+            content
+        }
+    }
+
+    private static func distinct(_ lines: [[Segment]]) -> [[Segment]] {
+        var seen = Set<[Segment]>()
+        return lines.filter { seen.insert($0).inserted }
+    }
+
+    private var content: some View {
         Group {
             if let dayOff {
                 VStack(spacing: 4) {
@@ -1131,11 +1227,11 @@ struct DayList: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 12)
                         // none of it is running, whatever the time
-                        list(live: false)
+                        list(live: false, upNext: false)
                     }
                 }
             } else {
-                list(live: live)
+                list(live: live, upNext: upNext)
             }
         }
         // asked for on one day off, not on every one after it
@@ -1144,9 +1240,9 @@ struct DayList: View {
 
     /// The day's classes: under Glow, down a line (GlassTimeline).
     @ViewBuilder
-    private func list(live: Bool) -> some View {
+    private func list(live: Bool, upNext: Bool) -> some View {
         if style.isGlass {
-            GlassTimeline(line: Timetable.lines[day], live: live, now: now)
+            GlassTimeline(line: Timetable.lines[day], live: live, now: now, upNext: upNext)
         } else {
             rows(live: live)
         }

@@ -4,34 +4,14 @@ import SwiftUI
    (PageLook, WrappedField), and the widgets and the Live Activity, which
    take the look the app last picked (SharedLook). */
 
-/// Wrapped's three key colours, and the ramp of light each one's art runs through.
-enum WrappedKey: String, CaseIterable, Identifiable {
-    case lilac, coral, lime
-
-    var id: Self { self }
-    static let key = "lookKey"
-
-    var title: String { rawValue.capitalized }
-
-    /// Every word and number on the page. 6.0, 6.3 and 13.6 to 1 on the ground.
-    var color: Color { Color(rgb: keyRGB) }
-
-    private var keyRGB: SIMD3<Double> {
-        switch self {
-        case .lilac: rgb(0x968EF1)
-        case .coral: rgb(0xEB7D81)
-        case .lime: rgb(0xC9F56C)
-        }
-    }
-
-    /// The soft light Wrapped leaves in a page's corners when the art is elsewhere.
-    var cornerGlow: Color {
-        switch self {
-        case .lilac: Color(rgb: rgb(0x2E2454))
-        case .coral: Color(rgb: rgb(0x382124))
-        case .lime: Color(rgb: rgb(0x303621))
-        }
-    }
+/* Glow's key colour, and the ramp of light its art runs through. Five
+   presets, or a colour of the person's own, stored as "#RRGGBB". Lilac,
+   coral and lime are Wrapped's, their glows made by hand; the others' are
+   worked out from the key (KeyColours). */
+struct WrappedKey: RawRepresentable, Hashable, Identifiable, Sendable {
+    let rawValue: String
+    private let keyRGB: SIMD3<Double>
+    private let cornerRGB: SIMD3<Double>
 
     /* The glow's eight colours, from the dark halo at its faint edge to the
        hottest core. Each keeps to its key's own family, warming a little
@@ -39,13 +19,64 @@ enum WrappedKey: String, CaseIterable, Identifiable {
        violet to a pale rose, coral from oxblood to apricot, lime from moss to
        cream. (Wrapped's own ramps left the hue: lilac's glowed green and gold,
        so the page picked as lilac read green.) */
-    var ramp: [SIMD3<Double>] {
-        switch self {
-        case .lilac: [0x221C42, 0x34289A, 0x5641D8, 0x7A63F0, 0xA07FF2, 0xC69AE8, 0xE6BCE6, 0xFBE4F0].map(rgb)
-        case .coral: [0x3A1A1E, 0x7A2430, 0xB8363F, 0xE0575A, 0xF07B6E, 0xF6A07E, 0xFBC59A, 0xFFE7C8].map(rgb)
-        case .lime: [0x1F2E14, 0x2F5A1E, 0x4C8A26, 0x77B52E, 0xA2D93E, 0xC9F06A, 0xE4F79E, 0xF7FFD6].map(rgb)
+    let ramp: [SIMD3<Double>]
+
+    var id: String { rawValue }
+    static let key = "lookKey"
+
+    static let lilac = WrappedKey(preset: "lilac", key: 0x968EF1, corner: 0x2E2454,
+                                  ramp: [0x221C42, 0x34289A, 0x5641D8, 0x7A63F0, 0xA07FF2, 0xC69AE8, 0xE6BCE6, 0xFBE4F0])
+    static let coral = WrappedKey(preset: "coral", key: 0xEB7D81, corner: 0x382124,
+                                  ramp: [0x3A1A1E, 0x7A2430, 0xB8363F, 0xE0575A, 0xF07B6E, 0xF6A07E, 0xFBC59A, 0xFFE7C8])
+    static let lime = WrappedKey(preset: "lime", key: 0xC9F56C, corner: 0x303621,
+                                 ramp: [0x1F2E14, 0x2F5A1E, 0x4C8A26, 0x77B52E, 0xA2D93E, 0xC9F06A, 0xE4F79E, 0xF7FFD6])
+    static let gold = WrappedKey(preset: "gold", key: 0xF5C04E)
+    static let sky = WrappedKey(preset: "sky", key: 0x72C2F7)
+    /// Round the colour wheel from lilac.
+    static let presets = [lilac, coral, gold, lime, sky]
+
+    private init(preset name: String, key: UInt32, corner: UInt32? = nil, ramp: [UInt32]? = nil) {
+        rawValue = name
+        keyRGB = rgb(key)
+        cornerRGB = corner.map(rgb) ?? KeyColours.corner(for: rgb(key))
+        self.ramp = ramp?.map(rgb) ?? KeyColours.ramp(for: rgb(key))
+    }
+
+    /// A colour of the person's own. Words are in it, lifted if need be till
+    /// they read on the ground; the glow, corners and boxes are worked out from it.
+    init(own picked: SIMD3<Double>) {
+        let byte = (picked.clamped(lowerBound: .zero, upperBound: .one) * 255).rounded(.toNearestOrAwayFromZero)
+        let color = byte / 255
+        rawValue = String(format: "#%02X%02X%02X", Int(byte.x), Int(byte.y), Int(byte.z))
+        keyRGB = KeyColours.readable(color, on: Wrapped.groundRGB)
+        cornerRGB = KeyColours.corner(for: color)
+        ramp = KeyColours.ramp(for: color)
+    }
+
+    init?(rawValue: String) {
+        if let preset = Self.presets.first(where: { $0.rawValue == rawValue }) {
+            self = preset
+        } else if rawValue.hasPrefix("#"), rawValue.count == 7, let hex = UInt32(rawValue.dropFirst(), radix: 16) {
+            self.init(own: rgb(hex))
+        } else {
+            return nil
         }
     }
+
+    static func == (a: Self, b: Self) -> Bool { a.rawValue == b.rawValue }
+    func hash(into hasher: inout Hasher) { hasher.combine(rawValue) }
+
+    /// One the person picked, not a preset.
+    var isOwn: Bool { rawValue.hasPrefix("#") }
+
+    var title: String { isOwn ? "Yours" : rawValue.capitalized }
+
+    /// Every word and number on the page. 6.0, 6.3 and 13.6 to 1 on the ground
+    /// for lilac, coral and lime; 6 to 1 at the least for any other.
+    var color: Color { Color(rgb: keyRGB) }
+
+    /// The soft light Wrapped leaves in a page's corners when the art is elsewhere.
+    var cornerGlow: Color { Color(rgb: cornerRGB) }
 
     /// A box on the page: the ground raised a step, with a touch of the key in it,
     /// so the boxes belong to the colour picked. Solid: the words on it never have

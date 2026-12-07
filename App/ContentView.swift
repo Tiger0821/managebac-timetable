@@ -146,8 +146,12 @@ struct ContentView: View {
         // ManageBac is read from a page that has to be in the window to load here
         .background { ManageBacReading() }
         .environment(\.pageStyle, style)
-        // the widgets and the day on the Lock Screen are drawn in the look too
-        .onChange(of: style, initial: true) { shareLook() }
+        // the widgets and the day on the Lock Screen are drawn in the look too; once
+        // it has settled, so a colour being dragged about the picker isn't sent at every step
+        .task(id: style) {
+            guard (try? await Task.sleep(for: .milliseconds(600))) != nil else { return }
+            shareLook()
+        }
     }
 
     /// Hands the look to the widgets and the Live Activity, which redraw in it when it has changed.

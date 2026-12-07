@@ -202,16 +202,19 @@ private struct LivingGlow: View {
         if let minutes = light.minutesToNext, minutes >= 0, minutes < 5 {
             period = 2.5 + 3 * minutes / 5
         }
-        let f = light.body.step(at: date, toward: .init(anchor: anchor, lean: lean,
+        // pulled past the top, the box comes down with the finger; its light lags well behind, so it doesn't flood the screen
+        let pullTop = max(0, -Double(light.scrolled))
+        let f = light.body.step(at: date, toward: .init(anchor: anchor.map { $0 - 0.75 * pullTop }, lean: lean,
                                                        rise: min(max(0, Double(light.scrolled)) / 3, 220),
                                                        touching: light.touch != nil, period: period))
 
-        // pulled past an end, that end swells and brightens
+        // pulled past an end, that end swells and brightens: the top only a little, as it is over the words
         func swell(_ pull: Double) -> (size: Double, light: Double) {
             let pull = max(0, pull)
             return (1 + min(0.6, pull / 320), min(1, pull / 140))
         }
-        let top = swell(-Double(light.scrolled)), end = swell(Double(light.scrolled - light.length))
+        let top = (size: 1 + min(0.15, pullTop / 900), light: min(0.3, pullTop / 500))
+        let end = swell(Double(light.scrolled - light.length))
         // while a class is on, the light shrinks as it runs out
         let running = light.classLeft.map { 0.72 + 0.28 * $0 } ?? 1
 

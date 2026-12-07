@@ -7,9 +7,10 @@ import UIKit
 
 /* Glow's day, read as a timetable is: the times down the left, then a
    line with a dot to each class, then the classes. A class taught for two
-   periods running is one stop. A short break is no more than its minutes,
-   in the key, beside the line; lunch, or any longer gap, is a bar of its
-   own. (The times were against the right-hand edge, and every break was
+   periods running is one stop. A short break is "Break" and its minutes
+   beside the line; lunch, or any longer gap, is a bar of its own. What is
+   on now, class or gap, has a glowing dot and counts down; the next
+   class's dot is white. (The times were against the right-hand edge, and every break was
    a pill on a branch, as tall as a class: a five-minute break took the
    room lunch did.) Every name is in the one heavy, wide face at the one size,
    as long as it is: "TOK" short, "Service Clubs" long. (They were once all
@@ -20,6 +21,8 @@ struct GlassTimeline: View {
     let line: [Segment]
     let live: Bool
     let now: Date
+    /// Whether the page is on this day by itself, following the clock (today, or the next school day once today's are done).
+    var upNext = false
     @Environment(\.pageStyle) private var style
 
     /// The column the line and its dots run down, and the gap either side of it.
@@ -59,8 +62,9 @@ struct GlassTimeline: View {
             + Double(cal.component(.second, from: now)) / 60
         let stops = Self.stops(line)
         let lessons = stops.filter(\.isLesson)
-        // the full dot: the class on now, or the next; on any other day, its first
-        let marked = lessons.first { !live || minute < Double($0.end) }?.id
+        /* what is on now glows (`GlowDot`); the next class's dot is the white one: today's next, or the
+           first of the next school day. A day picked by hand to look at has none filled: nothing on it is next */
+        let marked = live ? lessons.first { minute < Double($0.start) }?.id : upNext ? lessons.first?.id : nil
         VStack(alignment: .leading, spacing: 0) {
             if line.isEmpty {
                 Text("Nothing on this day.")
@@ -75,7 +79,10 @@ struct GlassTimeline: View {
                                   minutesLeft: Int((Double(stop.end) - minute).rounded(.up)),
                                   progress: isNow ? (minute - Double(stop.start)) / Double(stop.end - stop.start) : 0)
                 } else {
-                    TimelineBreak(segment: stop.first)
+                    let isNow = live && Double(stop.start) <= minute && minute < Double(stop.end)
+                    TimelineBreak(segment: stop.first, isNow: isNow,
+                                  minutesLeft: Int((Double(stop.end) - minute).rounded(.up)),
+                                  progress: isNow ? (minute - Double(stop.start)) / Double(stop.end - stop.start) : 0)
                         .opacity(live && minute >= Double(stop.end) ? 0.45 : 1)
                 }
             }
@@ -102,6 +109,99 @@ private struct DotKey: PreferenceKey {
     static let defaultValue: [Anchor<CGRect>] = []
     static func reduce(value: inout [Anchor<CGRect>], nextValue: () -> [Anchor<CGRect>]) {
         value += nextValue()
+    }
+}
+
+/* What is on now, on the line: a drop of water in the key, with its light
+   about it. It floats, bobbing, its edge never quite still; every few
+   seconds a bead swells at its foot, hangs, lets go and runs down the line
+   towards what is next, thinning as it goes; and small drops fly off its
+   top and drift up and away. The drops are drawn soft and then cut at half
+   their strength (`alphaThreshold`), so those near each other run together
+   and pull apart as water does. A glint of white sits on it. With Reduce
+   Motion it is a still drop. It all spills past the dot's frame and takes
+   no room; what comes after it on the page draws over it. */
+struct GlowDot: View {
+    @Environment(\.pageStyle) private var style
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+
+    /// The water's canvas, and where in it the dot's middle is: room above for the drops that fly, more below for the drip.
+    private static let canvas = CGSize(width: 56, height: 140)
+    private static let middle = CGPoint(x: 28, y: 44)
+
+    var body: some View {
+        let key = style.keyColor
+        let still = reduceMotion
+        Color.clear
+            .overlay {
+                TimelineView(.animation(paused: still || scenePhase != .active)) { context in
+                    let t = context.date.timeIntervalSinceReferenceDate
+                    Canvas { ctx, _ in
+                        Self.draw(in: &ctx, t: t, still: still, key: key)
+                    }
+                }
+                .frame(width: Self.canvas.width, height: Self.canvas.height)
+                .offset(y: Self.canvas.height / 2 - Self.middle.y)
+                .allowsHitTesting(false)
+            }
+            .accessibilityHidden(true)
+    }
+
+    nonisolated private static func draw(in ctx: inout GraphicsContext, t: Double, still: Bool, key: Color) {
+        let m = middle
+        func blob(_ x: Double, _ y: Double, _ r: Double) -> Path {
+            Path(ellipseIn: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r))
+        }
+        // floating: the drop bobs a little
+        let bob = still ? 0 : sin(t * 1.7) * 1.6
+        let y = m.y + bob
+
+        // its light, breathing
+        let breath = still ? 0.5 : (sin(t * 2 * .pi / 2.8) + 1) / 2
+        var light = ctx
+        light.addFilter(.blur(radius: 6 + 4 * breath))
+        light.opacity = 0.4 + 0.4 * breath
+        light.fill(blob(m.x, y, 9 + 4 * breath), with: .color(key))
+
+        var water = ctx
+        water.addFilter(.alphaThreshold(min: 0.5, color: key))
+        water.addFilter(.blur(radius: 1.8))
+        water.drawLayer { layer in
+            // the body: three blobs turning slowly about its middle, so its edge wobbles
+            let wobble = still ? 0 : 1.4
+            for i in 0..<3 {
+                let a = t * 2.3 + Double(i) * 2.09
+                layer.fill(blob(m.x + cos(a) * wobble, y + sin(a) * wobble, 6), with: .color(.black))
+            }
+            guard !still else { return }
+            // the drip: a bead swells at the foot, then lets go and falls down the line, thinning
+            let drip = (t / 2.8).truncatingRemainder(dividingBy: 1)
+            if drip < 0.5 {
+                let swell = drip / 0.5
+                layer.fill(blob(m.x, y + 5 + 4.5 * swell, 2 + 2.4 * swell), with: .color(.black))
+            } else {
+                let fall = (drip - 0.5) / 0.5
+                layer.fill(blob(m.x, y + 9.5 + 82 * fall * fall, 4.2 * (1 - 0.3 * fall)), with: .color(.black))
+                // the neck it leaves for a moment as it pinches off
+                if fall < 0.2 {
+                    layer.fill(blob(m.x, y + 7, 2.6 * (1 - fall * 5)), with: .color(.black))
+                }
+            }
+            // flying: small drops thrown off the top, rising and drifting aside, shrinking to nothing
+            for i in 0..<3 {
+                let period = 2.2 + Double(i) * 0.55
+                let q = ((t + Double(i) * 0.9) / period).truncatingRemainder(dividingBy: 1)
+                let side = i == 1 ? -1.0 : 1.0
+                let x = m.x + side * (2 + 10 * q) + sin(q * 6 + Double(i)) * 2
+                layer.fill(blob(x, y - 3 - 32 * q, 3.2 * (1 - 0.65 * q)), with: .color(.black))
+            }
+        }
+
+        // a glint, as light on water
+        var glint = ctx
+        glint.opacity = 0.75
+        glint.fill(Path(ellipseIn: CGRect(x: m.x - 3.6, y: y - 3.8, width: 3.2, height: 2.2)), with: .color(.white))
     }
 }
 
@@ -142,13 +242,19 @@ private struct TimelineClass: View {
             HStack(alignment: .nameMiddle, spacing: GlassTimeline.gap) {
                 TimeColumn(time: Timetable.hhmm(stop.start))
                     .foregroundStyle(.white)
-                // white: the key is the Next box's alone
-                Circle()
-                    .fill(marked ? Color.white : Color.clear)
-                    .overlay { Circle().strokeBorder(.white.opacity(marked ? 1 : 0.5), lineWidth: 2) }
-                    .frame(width: 12, height: 12)
-                    .anchorPreference(key: DotKey.self, value: .bounds) { [$0] }
-                    .frame(width: GlassTimeline.gutter)
+                // on now, it glows; next, it is filled white; any other, a ring
+                Group {
+                    if isNow {
+                        GlowDot()
+                    } else {
+                        Circle()
+                            .fill(marked ? Color.white : Color.clear)
+                            .overlay { Circle().strokeBorder(.white.opacity(marked ? 1 : 0.5), lineWidth: 2) }
+                    }
+                }
+                .frame(width: 12, height: 12)
+                .anchorPreference(key: DotKey.self, value: .bounds) { [$0] }
+                .frame(width: GlassTimeline.gutter)
                 VStack(alignment: .leading, spacing: 5) {
                     if let first = lessons.first {
                         HStack(alignment: .center, spacing: 10) {
@@ -231,50 +337,92 @@ private struct TimelineClass: View {
     }
 }
 
-/* A gap between classes. A break is its minutes and a rule, small and
+/* A gap between classes. A break is "Break · 5 min" and a rule, small and
    grey, beside the line; lunch, or any longer gap, a faint bar across the
-   names' column, with what it is said in it. None of it in the key, which
-   is the Next box's and its light's alone. */
+   names' column, with what it is said in it. While one is on, it is where
+   you are: a glowing dot of its own on the line, between the class just
+   done and the white dot of the next, its name and the minutes left in
+   white, and a bar filling as it runs, as a class's does while it is on. */
 private struct TimelineBreak: View {
     let segment: Segment
-    @Environment(\.pageStyle) private var style
+    let isNow: Bool
+    let minutesLeft: Int
+    let progress: Double
 
     var body: some View {
         let short = segment.title == "Break"
-        HStack(spacing: GlassTimeline.gap) {
+        HStack(alignment: .nameMiddle, spacing: GlassTimeline.gap) {
             // under the times and the line
             TimeColumn(time: nil)
-            Color.clear
-                .frame(width: GlassTimeline.gutter, height: 1)
-            if short {
-                // ruled across, so it reads as the gap between two classes and not
-                // as a third line of the one above it
-                HStack(spacing: 8) {
-                    Text("\(segment.minutes) min")
-                        .font(.light(.caption))
-                        .fixedSize()
-                    Rectangle()
-                        .frame(height: 1)
-                        .opacity(0.3)
-                }
-                .foregroundStyle(.secondary)
+            if isNow {
+                GlowDot()
+                    .frame(width: 12, height: 12)
+                    .anchorPreference(key: DotKey.self, value: .bounds) { [$0] }
+                    .frame(width: GlassTimeline.gutter)
+                on(short: short)
             } else {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(segment.title)
-                        .font(.heavy(.footnote))
-                    Text("\(segment.minutes) min")
-                        .font(.light(.footnote))
-                }
-                .foregroundStyle(.white.opacity(0.75))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.white.opacity(0.07), in: .rect(cornerRadius: 12, style: .continuous))
+                Color.clear
+                    .frame(width: GlassTimeline.gutter, height: 1)
+                off(short: short)
             }
         }
-        .padding(.vertical, short ? 0 : 6)
+        .padding(.vertical, isNow && short ? 10 : short ? 0 : 6)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(segment.title), \(segment.minutes) minutes")
+        .accessibilityLabel(isNow ? "\(segment.title), \(minutesLeft) minutes left"
+                                  : "\(segment.title), \(segment.minutes) minutes")
+    }
+
+    /// The gap while it is on: its name, the minutes left, and the bar running.
+    private func on(short: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(segment.title)
+                    .font(.heavy(.subheadline))
+                Spacer(minLength: 0)
+                Text("\(minutesLeft) min left")
+                    .font(.heavy(.subheadline))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            .alignmentGuide(.nameMiddle) { $0[VerticalAlignment.center] }
+            TimerLine(progress: progress)
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, short ? 0 : 12)
+        .padding(.vertical, short ? 0 : 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(short ? Color.clear : Color.white.opacity(0.12), in: .rect(cornerRadius: 12, style: .continuous))
+    }
+
+    /// The gap any other time: small and grey, or lunch's faint bar.
+    @ViewBuilder
+    private func off(short: Bool) -> some View {
+        if short {
+            // ruled across, so it reads as the gap between two classes and not
+            // as a third line of the one above it
+            HStack(spacing: 8) {
+                Text("\(segment.title) · \(segment.minutes) min")
+                    .font(.light(.caption))
+                    .fixedSize()
+                Rectangle()
+                    .frame(height: 1)
+                    .opacity(0.3)
+            }
+            .foregroundStyle(.secondary)
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(segment.title)
+                    .font(.heavy(.footnote))
+                Text("\(segment.minutes) min")
+                    .font(.light(.footnote))
+            }
+            .foregroundStyle(.white.opacity(0.75))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.white.opacity(0.07), in: .rect(cornerRadius: 12, style: .continuous))
+        }
     }
 }
 

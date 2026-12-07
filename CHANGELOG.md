@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.5 — Glow: your own colour, and the day at a glance
+
+- Key colour has five presets: Lilac, Coral, Gold, Lime and Sky. The sixth
+  dot, Yours, opens the colour picker and takes any colour. The glow, the
+  corners and the boxes are worked out from it, and if it is too dark to
+  read on the page, the words are lifted until they read. The widgets and
+  the Lock Screen follow it.
+- The class on now has a glowing dot that drips and floats like water;
+  the next class's dot is white. The break or lunch on now counts down
+  with "N min left". Every short break reads "Break · N min".
+- On a day picked by hand, no dot is white: nothing on that day is next.
+- The holiday countdown's number is hollow, cut out of its box so the
+  glow behind shows through.
+- Picking a shorter day no longer slides the Next holiday box up from the
+  bottom of the screen: the day list keeps the height of the fortnight's
+  longest day.
+- Pulling the page down past the top no longer floods the top with light.
+
 ## 2.4 — Glow: the light is alive
 
 - The glow behind the page is drawn on the graphics card. Each light is

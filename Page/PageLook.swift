@@ -149,6 +149,20 @@ extension PageStyle {
     }
 }
 
+/// A shape a Glow box leaves out of its panel, so the page behind shows through: a hollow figure (`HollowNumber`).
+struct CutOut: Sendable {
+    let bounds: Anchor<CGRect>
+    /// The shape, in the bounds' own space.
+    let path: Path
+}
+
+struct CutOutKey: PreferenceKey {
+    static let defaultValue: [CutOut] = []
+    static func reduce(value: inout [CutOut], nextValue: () -> [CutOut]) {
+        value += nextValue()
+    }
+}
+
 private struct BoxSurface: ViewModifier {
     let tint: Color?
     let cornerRadius: CGFloat
@@ -164,8 +178,27 @@ private struct BoxSurface: ViewModifier {
                     .environment(\.onKeyFill, true)
                     .background { shape.fill(style.keyColor) }
             } else {
+                // the panel, with any hollow figure in the box cut out of it, so the page shows through
                 content
-                    .background { shape.fill(style.key.panel) }
+                    .backgroundPreferenceValue(CutOutKey.self) { cuts in
+                        GeometryReader { geo in
+                            shape.fill(style.key.panel)
+                                .mask {
+                                    ZStack(alignment: .topLeading) {
+                                        Rectangle()
+                                        ForEach(Array(cuts.enumerated()), id: \.offset) { _, cut in
+                                            let frame = geo[cut.bounds]
+                                            cut.path
+                                                .offsetBy(dx: frame.minX, dy: frame.minY)
+                                                .fill(.black)
+                                                .blendMode(.destinationOut)
+                                        }
+                                    }
+                                    .compositingGroup()
+                                }
+                        }
+                    }
+                    .transformPreference(CutOutKey.self) { $0 = [] }
             }
         } else {
             content.glassEffect(.regular.tint(tint), in: .rect(cornerRadius: cornerRadius))
@@ -283,7 +316,7 @@ struct TimerLine: View {
 // MARK: - Choosing it
 
 /* The two looks side by side, each a small picture of itself, ringed when
-   it is the one; and under Glow, its three key colours. The same
+   it is the one; and under Glow, its key colours. The same
    in setup, in the question asked once on opening, and in Settings. */
 struct LookChoice: View {
     @AppStorage(PageLook.key) private var look = PageLook.pixel
@@ -339,9 +372,12 @@ struct LookChoice: View {
     }
 }
 
-/// Glow's key colour: lilac, coral or lime, each a dot of itself.
+/* Glow's key colour: five presets, each a dot of itself, and a sixth dot,
+   Yours, that opens the colour picker. The page takes a picked colour as
+   it is picked; its glow, corners and boxes are worked out from it. */
 struct KeyPicker: View {
     @Binding var selection: WrappedKey
+    @Environment(\.self) private var environment
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -349,33 +385,72 @@ struct KeyPicker: View {
                 .font(.light(.footnote))
                 .tracking(0.6)
                 .foregroundStyle(.secondary)
-            HStack(spacing: 18) {
-                ForEach(WrappedKey.allCases) { key in
+            HStack(alignment: .top, spacing: 4) {
+                ForEach(WrappedKey.presets) { key in
                     let chosen = key == selection
                     Button {
                         withAnimation(.snappy) { selection = key }
                     } label: {
-                        VStack(spacing: 6) {
-                            Circle()
-                                .fill(key.color)
-                                .frame(width: 30, height: 30)
-                                .padding(4)
-                                .overlay {
-                                    Circle().strokeBorder(.white, lineWidth: 2).opacity(chosen ? 1 : 0)
-                                }
-                            Text(key.title)
-                                .font(chosen ? .heavy(.caption) : .light(.caption))
-                                .foregroundStyle(key.color)
-                        }
-                        .contentShape(.rect)
+                        dot(Circle().fill(key.color), title: key.title, ink: key.color, chosen: chosen)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(key.title)
                     .accessibilityAddTraits(chosen ? .isSelected : [])
                 }
+                own
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /* The system's colour well, grown to a dot's size, under a dot that
+       lets touches through: a rainbow until a colour is picked, then that
+       colour. */
+    private var own: some View {
+        let chosen = selection.isOwn
+        let well = ColorPicker("Your own key colour", selection: picked, supportsOpacity: false)
+            .labelsHidden()
+            .scaleEffect(1.3)
+            .frame(width: 30, height: 30)
+        let face = Circle().fill(chosen ? AnyShapeStyle(selection.color)
+                                        : AnyShapeStyle(AngularGradient(colors: [.red, .yellow, .green, .cyan, .blue, .purple, .red],
+                                                                        center: .center)))
+        return dot(well.overlay { face.allowsHitTesting(false) }, title: "Yours",
+                   ink: chosen ? selection.color : Wrapped.whiteMuted, chosen: chosen)
+            .accessibilityElement(children: .contain)
+    }
+
+    /// The colour well's colour, the key's own; a pick becomes the key.
+    private var picked: Binding<Color> {
+        Binding {
+            selection.color
+        } set: { color in
+            guard let srgb = CGColorSpace(name: CGColorSpace.sRGB),
+                  let parts = color.resolve(in: environment).cgColor
+                      .converted(to: srgb, intent: .defaultIntent, options: nil)?.components,
+                  parts.count >= 3
+            else { return }
+            selection = WrappedKey(own: SIMD3(Double(parts[0]), Double(parts[1]), Double(parts[2])))
+        }
+    }
+
+    private func dot(_ face: some View, title: String, ink: Color, chosen: Bool) -> some View {
+        VStack(spacing: 6) {
+            face
+                .frame(width: 30, height: 30)
+                .clipShape(.circle)
+                .padding(4)
+                .overlay {
+                    Circle().strokeBorder(.white, lineWidth: 2).opacity(chosen ? 1 : 0)
+                }
+            Text(title)
+                .font(chosen ? .heavy(.caption) : .light(.caption))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .foregroundStyle(ink)
+        }
+        .frame(maxWidth: .infinity)
+        .contentShape(.rect)
     }
 }
 
