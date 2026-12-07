@@ -329,10 +329,9 @@ private struct TimelineClass: View {
         let staff = showsStaff ? lesson.staff.joined(separator: ", ") : ""
         let words = [lesson.room, staff].filter { !$0.isEmpty }
         if !words.isEmpty {
-            Text(words.joined(separator: " · "))
-                .font(.light(.subheadline))
+            // all of it, narrower if it must be: "5F HS3 · Benedikt Gottschlich", not "Benedikt Got…"
+            NarrowingText(text: words.joined(separator: " · "), font: { .system(.subheadline).width($0) })
                 .foregroundStyle(.secondary)
-                .lineLimit(1)
         }
     }
 }
@@ -450,16 +449,13 @@ private struct TimeColumn: View {
 }
 
 /* A class's name: heavy and wide, at its own length. One that won't fit
-   beside the time is set a little smaller, all of it evenly, and past that
-   it ends in an ellipsis; its letters are never pulled out of shape. */
+   beside the time is set in a narrower cut of the face, and only past the
+   compressed one a little smaller (NarrowingText); it is never cut short. */
 struct ClassName: View {
     let name: String
 
     var body: some View {
-        Text(name)
-            .font(.heavy(.title3))
-            .lineLimit(1)
-            .minimumScaleFactor(0.75)
+        NarrowingText(text: name, font: { .system(.title3, weight: .black).width($0) }, smallest: 0.75)
             // its own height, always: offered less from above (the box is measured once and
             // laid out again at that height), a name with a room under it shrank to share
             .fixedSize(horizontal: false, vertical: true)

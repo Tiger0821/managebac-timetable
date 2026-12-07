@@ -139,6 +139,35 @@ private extension Color {
     }
 }
 
+/* A line under Glow that never ends in "…". Too long for its room, it is
+   set in a narrower cut of the same face: Glow's wide one, then the
+   standard, the condensed and the compressed, and only past those
+   smaller. The letters keep their shapes; each width is the typeface's
+   own, not a squeeze. */
+struct NarrowingText: View {
+    let text: String
+    /// The face at a width.
+    let font: (Font.Width) -> Font
+    /// How small the compressed cut may go, as a last resort.
+    var smallest: CGFloat = 0.6
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            line(.expanded)
+            line(.standard)
+            line(.condensed)
+            line(.compressed)
+                .minimumScaleFactor(smallest)
+        }
+    }
+
+    private func line(_ width: Font.Width) -> some View {
+        Text(text)
+            .font(font(width))
+            .lineLimit(1)
+    }
+}
+
 extension Font {
     /// Glow's heavy face: names, numbers, the data in a sentence.
     static func heavy(_ style: Font.TextStyle) -> Font {

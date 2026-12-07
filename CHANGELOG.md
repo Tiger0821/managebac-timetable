@@ -17,6 +17,9 @@
   move. A shorter day no longer slides the Next holiday box up from the
   bottom of the screen like a sheet.
 - The Next box's countdown is short: "in 11h 1m".
+- A long class name, room or teacher is never cut short with "…": it is
+  set in a narrower cut of the same face (standard, then condensed, then
+  compressed) until it fits.
 - Pulling the page down past the top no longer floods the top with light.
 
 ## 2.4 — Glow: the light is alive
