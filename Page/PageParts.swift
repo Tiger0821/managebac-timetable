@@ -868,13 +868,8 @@ struct DayPicker: View {
         Button {
             showsBreaks.toggle()
         } label: {
-            // in Wrapped's heat-map finish while the breaks are shown; gone cold, grey and faint, while they are hidden
-            ThermalSymbol(symbol: "cup.and.saucer.fill", key: style.key, size: 28)
-                .saturation(showsBreaks ? 1 : 0)
-                .opacity(showsBreaks ? 1 : 0.4)
+            BreaksCup(on: showsBreaks, key: style.key)
                 .frame(width: Self.big ? 46 : 44, height: Self.big ? 46 : 44)
-                .background(.white.opacity(showsBreaks ? 0.16 : 0.04), in: .circle)
-                .overlay { Circle().strokeBorder(.white.opacity(0.14), lineWidth: 1) }
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)
@@ -1012,6 +1007,94 @@ private struct HoldAndSlide: UIGestureRecognizerRepresentable {
     }
 }
 #endif
+
+/* The breaks button's face. While the breaks are shown: a cup like a
+   sticker, tilted, in the heat-map finish with a cut-out edge and a hard
+   shadow, steam curling up off it, and the circle's rim running round the
+   key's whole ramp. While they are hidden it goes cold: grey, faint, a
+   plain rim and no steam. With Reduce Motion the steam stands still. */
+private struct BreaksCup: View {
+    let on: Bool
+    let key: WrappedKey
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let ramp = key.ramp.map { Color(.sRGB, red: $0.x, green: $0.y, blue: $0.z) }
+        VStack(spacing: -3) {
+            TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || !on)) { timeline in
+                Steam(phase: reduceMotion ? 0.6 : timeline.date.timeIntervalSinceReferenceDate * 3)
+                    .stroke(LinearGradient(colors: [ramp[7], ramp[5], ramp[2].opacity(0)], startPoint: .bottom, endPoint: .top),
+                            style: StrokeStyle(lineWidth: 2, lineCap: .round))
+            }
+            .frame(width: 15, height: 9)
+            .offset(x: -2)
+            .opacity(on ? 1 : 0)
+            StickerSymbol(symbol: "cup.and.saucer.fill", key: key, size: 25)
+                .rotationEffect(.degrees(-12))
+                .frame(height: 22)
+                .saturation(on ? 1 : 0)
+                .opacity(on ? 1 : 0.4)
+        }
+        .offset(y: 1)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(.white.opacity(on ? 0.16 : 0.04), in: .circle)
+        .overlay {
+            Circle()
+                .strokeBorder(AngularGradient(colors: Array(ramp.dropFirst()) + [ramp[1]], center: .center, angle: .degrees(-90)),
+                              lineWidth: 3)
+                .opacity(on ? 1 : 0)
+            Circle()
+                .strokeBorder(.white.opacity(on ? 0 : 0.14), lineWidth: 1)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Three wavy wisps of steam, rising as `phase` grows.
+private struct Steam: Shape {
+    var phase: Double
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        for wisp in 0..<3 {
+            let x = rect.minX + rect.width * (0.25 + 0.25 * Double(wisp))
+            // the middle one the tallest
+            let height = rect.height * (wisp == 1 ? 1 : 0.8)
+            path.move(to: CGPoint(x: x, y: rect.maxY))
+            for step in 1...20 {
+                let up = Double(step) / 20
+                path.addLine(to: CGPoint(x: x + sin(up * .pi * 2 - phase + Double(wisp)) * rect.width * 0.09,
+                                         y: rect.maxY - up * height))
+            }
+        }
+        return path
+    }
+}
+
+/// A symbol in the heat-map finish, cut out like a sticker: a thick dark edge, and a hard shadow in the key's deep colour.
+private struct StickerSymbol: View {
+    let symbol: String
+    let key: WrappedKey
+    let size: CGFloat
+
+    var body: some View {
+        let glyph = Image(systemName: symbol).font(.system(size: size * 0.7, weight: .heavy))
+        let deep = key.ramp[1]
+        ZStack {
+            glyph
+                .foregroundStyle(Color(.sRGB, red: deep.x, green: deep.y, blue: deep.z))
+                .offset(x: 2.5, y: 2.5)
+            ForEach(0..<12, id: \.self) { turn in
+                let angle = Double(turn) / 12 * 2 * .pi
+                glyph
+                    .foregroundStyle(Wrapped.ground)
+                    .offset(x: cos(angle) * 1.6, y: sin(angle) * 1.6)
+            }
+            ThermalSymbol(symbol: symbol, key: key, size: size)
+        }
+        .frame(width: size * 1.25, height: size * 1.25)
+    }
+}
 
 /* A symbol finished as Wrapped finishes its objects (the video's After
    Effects Colorama trick): the shape is softened and its depth read off
