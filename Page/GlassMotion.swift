@@ -1,9 +1,10 @@
 import SwiftUI
 
-/* Glassmorphism's motion, besides the art's own: a box's sentence that says
-   something new rises into place a word at a time, as Wrapped's pages do,
-   and the holiday count counts up to its figure when the page opens. Each
-   is still, and simply there, with Reduce Motion on. */
+/* Glow's one moment of motion: a box's sentence that says something new
+   rises into place a word at a time, as Wrapped's pages do. It is still,
+   and simply there, with Reduce Motion on. (The holiday count used to
+   count up as the page opened, and school things fell behind the boxes;
+   both are gone, so the one thing that moves is the thing that changed.) */
 
 /// Which word of a sentence a piece of text is, for `WordRise` to take them in turn.
 struct WordIndex: TextAttribute {
@@ -104,42 +105,5 @@ struct RisingText: View {
                 .transition(AsymmetricTransition(insertion: WordRise(), removal: OpacityTransition()))
         }
         .animation(reduceMotion ? nil : .linear(duration: 0.9), value: topic)
-    }
-}
-
-/* A whole number that counts up to itself from nought the first time it is
-   shown — the days to the next holiday, as the page opens — and after that
-   simply changes. */
-struct CountUp: View {
-    let value: Int
-    @State private var shown: Double = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        CountingFigure(value: shown)
-            .monospacedDigit()
-            .onAppear {
-                if reduceMotion {
-                    shown = Double(value)
-                } else {
-                    withAnimation(.easeOut(duration: min(1.6, 0.6 + Double(value) / 60))) { shown = Double(value) }
-                }
-            }
-            .onChange(of: value) { shown = Double(value) }
-            .accessibilityLabel("\(value)")
-    }
-}
-
-/// The figure at any point on its way up, rounded to the whole number.
-private struct CountingFigure: View, Animatable {
-    var value: Double
-
-    var animatableData: Double {
-        get { value }
-        set { value = newValue }
-    }
-
-    var body: some View {
-        Text("\(Int(value.rounded()))")
     }
 }

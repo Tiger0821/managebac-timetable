@@ -1,0 +1,82 @@
+# Changelog
+
+## 2.4 — Glow: the light is alive
+
+- The glow behind the page is drawn on the graphics card. Each light is
+  a few soft blobs that drift round each other and run together like oil
+  drops, so its shape keeps slowly changing.
+- It breathes, swelling and fading about every five and a half seconds.
+  In the last five minutes before a class the breath quickens; while a
+  class is on, the light shrinks as the class runs out.
+- The top light follows the Next box on a spring: it trails a swipe,
+  stretches the way it is flung, and wobbles still. A finger on the page
+  makes it lean towards it and brighten a little.
+- In the 3D school, your room's light breathes with the page. Its light
+  pools flat on the roof round the room and falls on the walls below;
+  nothing rises out of the school.
+- With Reduce Motion on, all of it stays still, as before.
+
+## 2.3 — Glow: the school at night
+
+The 3D school (tap a class) now matches Glow; Pixel keeps the sunny model.
+- The school is a grey model in the dark: every part one matte grey by how
+  light its colour was, under a dim cool light, on the page's own dark.
+- Your class's room is the one lit thing: it glows in your key colour and
+  its light falls on the walls and roof round it. The red pin and the
+  flashing yellow are gone.
+- It no longer turns by itself. It glides in to the room once as it
+  opens, then moves only when you drag, pinch or twist it.
+- The header is the room in the page's wide heavy face, with a round glass
+  close button; the compass is glass and white; the room chips are the
+  day picker's, the picked one filled white.
+
+## 2.2 — Glow: one lit thing, and light that follows the finger
+
+- The glow behind the page moves with your swipe and never on its own.
+  The top light hangs over the Next box and goes wherever the box goes, so
+  as you scroll into the day it slides away with it.
+- The bottom glow comes up at a third of the page's speed, so the page has
+  depth.
+- Pulling past the top (or the end) swells and brightens that end's glow;
+  letting go settles it back.
+- Only the Next box and its light are in the key colour now. The picked
+  day is white, "Tomorrow", the dots, the line, the breaks, lunch, the box
+  titles, rules and the holiday figure are white or grey.
+- With Reduce Motion on, the glow stays where it rests.
+
+## 2.1 — Glow (fork: Arstoienn/managebac-timetable)
+
+The Glassmorphism look, redone and renamed **Glow**. The stored setting is
+still `glassmorphism`, so a phone that had it picked keeps it.
+
+### Main page layout
+- The day comes first: Next, then the day picker, then the day's classes.
+  The holiday countdown and homework moved below the day (the default box
+  order is now Now, Days, Day, Holiday, Homework; a saved order is kept).
+- The header is the day's name as a left-aligned title, with the date and
+  the weather in a line under it and the gear on the right.
+- The day picker is one week at a time: Mon–Fri, with an Odd/Even switch
+  that turns the row to the same weekday in the other week.
+- The day's classes sit on the page instead of in a box. Times run down
+  the left; short breaks are a small "5 min" with a rule, and lunch (or
+  any longer gap) is a bar of its own.
+- The Next box says how long until the next class when it is not today
+  ("in 14 h 50 min").
+- The holiday box is smaller: a smaller figure and sentence, and dates
+  beside the names (under them when a name is long).
+
+### Look
+- One key colour per page, with glow ramps that stay in that colour's
+  family (lilac no longer glows green and gold).
+- Boxes are solid panels; Liquid Glass is only on the floating controls.
+- The Now/Next box is filled in the key; it is the loudest thing on the page.
+- The art behind the page holds still. The falling school icons and the
+  count-up of the holiday figure are gone; Reduce Motion is respected.
+- Setup fills the screen to its edges, and its Next button is in the key.
+
+### Fixes
+- Changing the day no longer flickers: class names used to be drawn to one
+  shared width, so each row kept the last day's width for a frame.
+- Class names keep their size when a room line is under them, and a long
+  name no longer pushes the time off the screen.
+- Long holiday names wrap instead of being cut off.

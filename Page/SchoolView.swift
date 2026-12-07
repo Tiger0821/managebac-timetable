@@ -7,7 +7,13 @@ import RealityKit
    it, pinch to zoom, twist two fingers to turn it, drag two fingers up or
    down to tilt, double-tap to zoom in, tap with two fingers to zoom out.
    It turns slowly by itself until it's touched; the compass turns it back
-   to north, the front of the building facing you. */
+   to north, the front of the building facing you.
+
+   Under Glow it is the page's night: the school a grey model in the dark,
+   the room lit in the key with its light on the walls round it (no pin,
+   no yellow), the words white and wide as the page's are, and the room
+   chips as the day picker's. It doesn't turn by itself: it glides in to
+   the room once as it opens, and then moves only when it is touched. */
 struct SchoolView: View {
     /// The rooms to choose between, as the timetable names them.
     let rooms: [String]
@@ -24,26 +30,31 @@ struct SchoolView: View {
             ZStack(alignment: .topTrailing) {
                 SchoolScene(stage: stage)
                 VStack(spacing: 10) {
-                    Button {
-                        stage.spinning.toggle()
-                    } label: {
-                        Image(systemName: stage.spinning ? "pause.fill" : "rotate.3d")
-                            .font(.footnote.weight(.bold))
-                            .frame(width: 40, height: 40)
-                            .background(.regularMaterial, in: .circle)
+                    // under Glow it never turns by itself, so there is nothing to stop
+                    if !style.isGlass {
+                        Button {
+                            stage.spinning.toggle()
+                        } label: {
+                            Image(systemName: stage.spinning ? "pause.fill" : "rotate.3d")
+                                .font(.footnote.weight(.bold))
+                                .frame(width: 40, height: 40)
+                                .background(.regularMaterial, in: .circle)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(stage.spinning ? "Stop turning" : "Turn the school")
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(stage.spinning ? "Stop turning" : "Turn the school")
                     Compass(stage: stage)
                 }
                 .padding(12)
             }
             chips
         }
-        .background(Color.schoolSky)
-        // a light sky, so dark words on it, whatever the rest of the app is in
-        .environment(\.colorScheme, .light)
-        .modifier(DarkWords(on: style.isGlass))
+        .background(style.isGlass ? Wrapped.ground : Color.schoolSky)
+        // in colour, a light sky, so dark words on it, whatever the rest of the app is in;
+        // under Glow, the page's own dark, and its white
+        .environment(\.colorScheme, style.isGlass ? .dark : .light)
+        // words of its own colour, not the white or the key the page's boxes set
+        .foregroundStyle(Color.primary)
         #if os(macOS)
         .frame(minWidth: 620, idealWidth: 780, minHeight: 540, idealHeight: 660)
         #endif
@@ -52,23 +63,56 @@ struct SchoolView: View {
 
     private var room: SchoolMap.Room? { chosen.flatMap(SchoolMap.room(named:)) }
 
+    @ViewBuilder
     private var header: some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(caption)
-                    .font(.title2.weight(.bold))
-                Text(detail)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            Button("Done") { dismiss() }
-                .font(.body.weight(.semibold))
+        if style.isGlass {
+            // as the page's own title: the room heavy and wide in white, the floor light and
+            // grey under it, and a round of glass to close it, as the gear is
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(caption)
+                        .font(.heavy(.title))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Text(detail)
+                        .font(.light(.subheadline))
+                        .foregroundStyle(.secondary)
+                }
+                .foregroundStyle(.white)
+                Spacer(minLength: 12)
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 40, height: 40)
+                        .contentShape(.circle)
+                }
+                .buttonStyle(.plain)
+                .glassEffect(.regular.interactive(), in: .circle)
                 .keyboardShortcut(.cancelAction)
+                .accessibilityLabel("Close")
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 22)
+            .padding(.bottom, 10)
+        } else {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(caption)
+                        .font(.title2.weight(.bold))
+                    Text(detail)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Done") { dismiss() }
+                    .font(.body.weight(.semibold))
+                    .keyboardShortcut(.cancelAction)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 18)
+            .padding(.bottom, 10)
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 18)
-        .padding(.bottom, 10)
     }
 
     private var caption: String {
@@ -94,7 +138,8 @@ struct SchoolView: View {
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
         }
-        .background(.bar)
+        // under Glow, on the page's dark, as the day picker is
+        .background { if style.isGlass { Wrapped.ground } else { Rectangle().fill(.bar) } }
     }
 
     private func chip(_ title: String, for name: String?) -> some View {
@@ -102,12 +147,22 @@ struct SchoolView: View {
         return Button {
             choose(name)
         } label: {
-            Text(title)
-                .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 14)
-                .padding(.vertical, 7)
-                .foregroundStyle(on ? Color.white : Color.primary)
-                .background(on ? tint : Color.secondary.opacity(0.15), in: .capsule)
+            if style.isGlass {
+                // the day picker's chips: the one picked filled in white, the rest white on the panel
+                Text(title)
+                    .font(.system(.footnote, weight: .black).width(.expanded))
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 40)
+                    .foregroundStyle(on ? Wrapped.onKey : .white)
+                    .background(on ? Color.white : style.key.panel, in: .rect(cornerRadius: 14, style: .continuous))
+            } else {
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 7)
+                    .foregroundStyle(on ? Color.white : Color.primary)
+                    .background(on ? tint : Color.secondary.opacity(0.15), in: .capsule)
+            }
         }
         .buttonStyle(.plain)
     }
@@ -134,12 +189,15 @@ extension Segment {
 /// The 3D view itself, with the Apple Maps gestures laid over it.
 private struct SchoolScene: View {
     let stage: SchoolStage
+    @Environment(\.pageStyle) private var style
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { geo in
             RealityView { content in
                 content.camera = .virtual
-                stage.install(await SchoolModel.geometry(), in: &content)
+                stage.install(await SchoolModel.geometry(), night: style.isGlass ? style.key : nil,
+                              alive: style.isGlass && !reduceMotion, in: &content)
             } placeholder: {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -158,6 +216,7 @@ private struct SchoolScene: View {
 /// turns it back when tapped.
 private struct Compass: View {
     let stage: SchoolStage
+    @Environment(\.pageStyle) private var style
 
     var body: some View {
         let heading = stage.heading
@@ -166,16 +225,20 @@ private struct Compass: View {
                 stage.faceNorth()
             } label: {
                 ZStack {
-                    Circle().fill(.regularMaterial)
+                    if !style.isGlass {
+                        Circle().fill(.regularMaterial)
+                    }
                     Text("N")
                         .font(.system(size: 10, weight: .heavy))
                         .offset(y: -11)
-                    Needle().fill(Color.red).frame(width: 8, height: 9).offset(y: 1)
+                    // under Glow in white and grey: the key is the room's light alone
+                    Needle().fill(style.isGlass ? Color.white : .red).frame(width: 8, height: 9).offset(y: 1)
                     Needle().rotation(.degrees(180)).fill(Color.secondary).frame(width: 8, height: 9).offset(y: 10)
                 }
                 .frame(width: 40, height: 40)
                 // north turns with the school
                 .rotationEffect(.radians(Double(heading)))
+                .glassEffect(style.isGlass ? .regular.interactive() : .identity, in: .circle)
             }
             .buttonStyle(.plain)
             .transition(.opacity)
@@ -237,6 +300,12 @@ final class SchoolStage {
     @ObservationIgnored private var clock: Float = 0
     @ObservationIgnored private var pinHeight: Float = 0
     @ObservationIgnored private var fitted = false
+    /// Glow's grey school: the room marked by its light alone.
+    @ObservationIgnored private var night = false
+    /// Under Glow, whether the room's light breathes (not with Reduce Motion).
+    @ObservationIgnored private var alive = false
+    /// Which of the room's breath colours it has on, so it is swapped only when that changes.
+    @ObservationIgnored private var breathStep = -1
 
     private struct Tween {
         /// How much nearer by the end, as a log, and how far round.
@@ -249,13 +318,29 @@ final class SchoolStage {
         var zoomed: Float = 0
     }
 
-    func install(_ geometry: SchoolModel.Geometry, in content: inout RealityViewCameraContent) {
-        let model = SchoolModel.build(geometry)
+    /* Puts the school in the view: in colour, or under Glow (`night`) in
+       grey, by a dim cool light, with only the room lit, and still until
+       it is touched. `alive` (no Reduce Motion) has the camera start far
+       off and high, so it comes in to the room once as the school opens,
+       and has the room's light breathe. */
+    func install(_ geometry: SchoolModel.Geometry, night: WrappedKey? = nil, alive: Bool = false,
+                 in content: inout RealityViewCameraContent) {
+        let model = SchoolModel.build(geometry, night: night)
         self.model = model
+        self.night = night != nil
+        self.alive = alive
         content.add(model.root)
+        if night != nil {
+            spinning = false
+            if alive {
+                distance = 95
+                if distanceGoal == nil { distanceGoal = 46 }
+            }
+        }
 
         let sun = DirectionalLight()
-        sun.light.intensity = 2600
+        sun.light.intensity = night != nil ? 1100 : 2600
+        if night != nil { sun.light.color = .rgb(0xc9d2ff) }
         sun.shadow = DirectionalLightComponent.Shadow(maximumDistance: 90, depthBias: 3)
         sun.look(at: SchoolModel.center, from: SchoolModel.center + [-25, 40, 35], relativeTo: nil)
         content.add(sun)
@@ -455,6 +540,32 @@ final class SchoolStage {
         model.glow.position = middle
         pinHeight = top + 0.9
         model.pin.position = [middle.x, pinHeight, middle.z]
+        model.lamp?.position = [middle.x, top + 1.3, middle.z]
+        // the pool: the room in its flat middle (three fifths each way), the rest spilling a little way round it
+        model.halo?.position = [middle.x, top + 0.02, middle.z]
+        model.halo?.scale = [area.width / 0.6 + 1, 1, area.depth / 0.6 + 1]
+    }
+
+    /* Under Glow the room's light breathes as the page's does, swelling
+       and fading every five and a half seconds: the room's glow, the pool
+       round it, and the light it throws on the walls. */
+    private func breathe() {
+        guard let model else { return }
+        let breath = alive ? sin(clock * 2 * .pi / 5.5) : 0
+        if let lamp = model.lamp, var light = lamp.components[PointLightComponent.self] {
+            light.intensity = 1_500_000 * (1 + 0.4 * breath)
+            lamp.components.set(light)
+        }
+        model.halo?.components.set(OpacityComponent(opacity: 0.8 + 0.2 * breath))
+        // the room itself, from the key's middle to its pale, and back; swapped only when it moves a step
+        let colors = model.breathColors
+        if !colors.isEmpty {
+            let step = Int((Double(0.5 + 0.5 * breath) * Double(colors.count - 1)).rounded())
+            if step != breathStep {
+                breathStep = step
+                model.glow.model?.materials = [colors[step]]
+            }
+        }
     }
 
     private func place() {
@@ -514,26 +625,16 @@ final class SchoolStage {
 
         let marked = settled && room?.area != nil
         model.glow.isEnabled = marked
-        model.pin.isEnabled = marked
-        if marked {
+        model.pin.isEnabled = marked && !night
+        model.lamp?.isEnabled = marked
+        model.halo?.isEnabled = marked
+        if marked && night {
+            breathe()
+        }
+        if marked && !night {
             let bright = sin(clock * 6.7) > 0
             model.glow.model?.materials = [model.glowColors[bright ? 0 : 1]]
             model.pin.position.y = pinHeight + sin(clock * 5) * 0.15
-        }
-    }
-}
-
-/* Under Glassmorphism the page's words are white (`whiteInk`), and the
-   school opened from a class would take that white with it onto its light
-   sky, where it can't be read: there the words go back to black. */
-private struct DarkWords: ViewModifier {
-    let on: Bool
-
-    func body(content: Content) -> some View {
-        if on {
-            content.foregroundStyle(Color.primary)
-        } else {
-            content
         }
     }
 }

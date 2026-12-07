@@ -72,7 +72,7 @@ struct MediumView: View {
                         .foregroundStyle(.secondary)
                 }
                 ForEach(later) { item in
-                    // under Glassmorphism the rows are numbered, with a line in the key between them
+                    // under Glow the rows are numbered, with a line in the key between them
                     if let key, item.id != later.first?.id {
                         KeyLine(key: key)
                     }

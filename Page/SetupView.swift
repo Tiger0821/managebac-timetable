@@ -34,6 +34,8 @@ struct SetupView: View {
     }
 
     private var style: PageStyle { PageStyle(look: look, key: lookKey) }
+    /// What a pick and the way on are tinted in: the key under Glow, the system's accent otherwise.
+    private var accent: Color { style.isGlass ? style.keyColor : .accentColor }
 
     /// One club slot on the timetable, as it is typed in: one club for both
     /// weeks, or a different one in Week 2.
@@ -106,11 +108,13 @@ struct SetupView: View {
         .padding(.horizontal, 20)
         .frame(maxWidth: .infinity)
         .keyInk()
+        .fontWidth(style.isGlass ? .expanded : nil)
         .background {
-            // a clear night as pixel art, or under Glassmorphism, Wrapped's art (`LookBackdrop`)
+            // a clear night as pixel art, or under Glow, its glow (`LookBackdrop`), out to the
+            // screen's edges, behind the clock and the home bar too; the moon stays put when
+            // the keyboard comes up
             LookBackdrop(style: style)
-                // so the moon stays put when the keyboard comes up
-                .ignoresSafeArea(.keyboard)
+                .ignoresSafeArea()
         }
         .environment(\.pageStyle, style)
         .preferredColorScheme(.dark)
@@ -165,13 +169,18 @@ struct SetupView: View {
             } label: {
                 Text(isLast ? "Done" : "Next")
                     .font(.headline)
+                    // under Glow, filled in the key with the ground's colour on it; not yet
+                    // possible, plain glass with the words greyed, so it reads as waiting
+                    .foregroundStyle(style.isGlass ? (canGoOn ? AnyShapeStyle(Wrapped.onKey) : AnyShapeStyle(Wrapped.whiteMuted))
+                                     : AnyShapeStyle(.foreground))
                     .frame(maxWidth: .infinity, minHeight: 52)
                     .contentShape(.capsule)
             }
             .buttonStyle(.plain)
-            .glassEffect(.regular.tint(.accentColor.opacity(canGoOn ? 0.7 : 0.15)).interactive(), in: .capsule)
+            .glassEffect(.regular.tint(canGoOn ? accent.opacity(style.isGlass ? 1 : 0.7) : style.isGlass ? nil : accent.opacity(0.15))
+                            .interactive(), in: .capsule)
             .disabled(!canGoOn)
-            .opacity(canGoOn ? 1 : 0.5)
+            .opacity(canGoOn || style.isGlass ? 1 : 0.5)
         }
         .padding(.vertical, 12)
     }
@@ -271,7 +280,8 @@ struct SetupView: View {
                 .fixedSize(horizontal: false, vertical: true)
             Text(detail)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                // under Glow in white, a shade down: the key a shade down sank into the dark
+                .foregroundStyle(style.isGlass ? AnyShapeStyle(Wrapped.whiteMuted) : AnyShapeStyle(.secondary))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.bottom, 10)
             answers()
@@ -282,7 +292,8 @@ struct SetupView: View {
     private func row(_ title: String, detail: String?, picked: Bool, tint: Color? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 14) {
-                if let tint {
+                // a subject's colour from the pixel look; under Glow there is only the key
+                if let tint, !style.isGlass {
                     RoundedRectangle(cornerRadius: 2)
                         .fill(tint)
                         .frame(width: 4, height: 34)
@@ -306,7 +317,7 @@ struct SetupView: View {
             .contentShape(.rect(cornerRadius: 22))
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.tint(picked ? Color.accentColor.opacity(0.28) : nil).interactive(), in: .rect(cornerRadius: 22))
+        .glassEffect(.regular.tint(picked ? accent.opacity(0.28) : nil).interactive(), in: .rect(cornerRadius: 22))
         .accessibilityAddTraits(picked ? .isSelected : [])
     }
 

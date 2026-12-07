@@ -14,7 +14,7 @@ struct ClassActivityAttributes: ActivityAttributes {
     /// Nothing changes once the day is laid out, but for the look it is drawn in.
     struct ContentState: Codable, Hashable {
         var revision = 0
-        /// Glassmorphism's key colour, when that is the look picked in the app;
+        /// Glow's key colour, when that is the look picked in the app;
         /// nil for Pixel, and for a day put up before there was a choice.
         var key: String? = nil
 

@@ -6,27 +6,31 @@ import SwiftUI
    Pixel is the page as it always was: the weather outside painted as pixel
    art, with Liquid Glass boxes over it.
 
-   Glassmorphism is Spotify Wrapped ’26 in glass. Its colours, type and
-   background are the ones measured frame by frame from a Wrapped ’26
-   recording (the unofficial "Wrapped ’26 Study",
-   github.com/Dhaiwat10/spotify-wrapped-design-language), and it keeps to
-   Wrapped's rules:
-   - one near-black ground, #1C1C1C, and nothing lighter behind words;
-   - one key colour for every word and number on the page — lilac, coral or
-     lime, picked in Settings — and white only for the controls and for the
-     one class that is on;
-   - a wide, heavy face for names and numbers and a light one for the words
-     between them ("Physics HL ends in 23 min"). Spotify's own face isn't to
-     be had; SF Pro's expanded width at its heaviest is the near one;
-   - the colour in the art, at the top and bottom of the screen and never in
-     the middle, with grain over it (`WrappedField`).
-   Wrapped's own controls are flat. Here the boxes are frosted glass, and the
-   art glows through them as they scroll over it.
-
-   The widgets and the Live Activity take the look too, still, with the art
-   in one corner (WrappedCorner); the colours they share with the page are
-   in Shared/WrappedLook.swift. The Apple Watch and the iPad's idle room
-   stay pixel art. */
+   Glow (stored as "glassmorphism", its first name) began as Spotify
+   Wrapped '26 in glass and keeps what worked of it: one near-black ground,
+   #1C1C1C; one key colour, lilac, coral or lime, picked in Settings; a
+   wide face, SF Pro Expanded, heavy for names and figures and light for
+   the words between them ("Physics HL ends in 23 min"); and a glow of the
+   key at the top and bottom of the screen (`WrappedField`). Its rules:
+   - the boxes are solid, the ground raised a step with a touch of the key
+     in it (`WrappedKey.panel`): words never sit on the glow;
+   - glass is for the controls that float over the glow (the weather, the
+     gear), and it is Apple's Liquid Glass, so they bend the colour behind
+     them; frosted boxes with a hairline round them over a black middle
+     were grey cards, and over the glow they were a smear behind the words;
+   - one lit thing: the box that says what is on now or next is filled in
+     the key, and the glow over it is its light. Everything else is white
+     or grey, the picked day and the boxes' titles too;
+   - names are set in the face as they are, never stretched to a length;
+   - the glow is the one thing alive (LivingGlow): it breathes, its shape
+     drifts, it trails the Next box on a spring, leans towards a finger,
+     and quickens before a class; the boxes and words never move by
+     themselves, but for a new sentence rising into place. With Reduce
+     Motion the glow is still too.
+   The widgets and the Live Activity take the look too, still, with the
+   glow in one corner (WrappedCorner); the colours they share with the page
+   are in Shared/WrappedLook.swift. The Apple Watch and the iPad's idle
+   room stay pixel art. */
 enum PageLook: String, CaseIterable, Identifiable {
     case pixel, glassmorphism
 
@@ -35,14 +39,14 @@ enum PageLook: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .pixel: "Pixel"
-        case .glassmorphism: "Glassmorphism"
+        case .glassmorphism: "Glow"
         }
     }
 
     var detail: String {
         switch self {
         case .pixel: "The sky, as it was"
-        case .glassmorphism: "Wrapped ’26, in glass"
+        case .glassmorphism: "Dark, lit in one colour"
         }
     }
 
@@ -62,54 +66,62 @@ struct PageStyle: Equatable {
     var isGlass: Bool { look == .glassmorphism }
     var keyColor: Color { key.color }
 
-    /// A colour of the pixel look, or, under Glassmorphism, the key that every word is in.
+    /// A colour of the pixel look, or, under Glow, the key that every word is in.
     func tint(_ color: Color) -> Color { isGlass ? keyColor : color }
 }
 
 extension EnvironmentValues {
     @Entry var pageStyle = PageStyle()
+    /// Whether what is drawn sits on a box filled in the key, where Glow's key-coloured
+    /// marks (titles, rules, the timer line) are drawn in the ground's colour instead.
+    @Entry var onKeyFill = false
 }
 
 extension View {
-    /// A box on the page: Liquid Glass, tinted, in the pixel look; frosted
-    /// glass with a hairline round it under Glassmorphism.
-    func box(tint: Color? = nil, cornerRadius: CGFloat = 28) -> some View {
-        modifier(BoxSurface(tint: tint, cornerRadius: cornerRadius))
+    /// A box on the page: Liquid Glass, tinted, in the pixel look; under Glow, the
+    /// solid panel, or filled in the key (`filled`), its words then in the ground's colour.
+    func box(tint: Color? = nil, cornerRadius: CGFloat = 28, filled: Bool = false) -> some View {
+        modifier(BoxSurface(tint: tint, cornerRadius: cornerRadius, filled: filled))
     }
 
     /// A box's title: in capitals and its colour in the pixel look; under
-    /// Glassmorphism, light, wide and spaced, in the key, with no symbol.
+    /// Glow, light, wide and spaced, in the key, with no symbol.
     func boxTitle(_ tint: Color) -> some View {
         modifier(BoxTitle(tint: tint))
     }
 
-    /// Under Glassmorphism, every word and control in the key; the pixel look as it was.
+    /// Under Glow, every word and control in the key; the pixel look as it was.
     func keyInk() -> some View {
         modifier(KeyInk())
     }
 
-    /// Under Glassmorphism, the boxes' words in white, so the key is left to the clock,
+    /// Under Glow, the boxes' words in white, so the key is left to the clock,
     /// the date, the day picked and the boxes' titles; in the pixel look, nothing.
     func whiteInk() -> some View {
         modifier(WhiteInk())
     }
 
-    /// Glassmorphism's frosted glass in a capsule, for a pill or a round button over the art.
-    func glassPill() -> some View {
-        background {
-            Capsule().fill(.ultraThinMaterial)
-                .overlay { Capsule().fill(.white.opacity(0.055)) }
-        }
-        .overlay { Capsule().strokeBorder(.white.opacity(0.1), lineWidth: 1) }
+    /// The second voice of a box's words (the room and teacher, a date): the system's
+    /// secondary, or on a box filled in the key, the ground's colour a shade down, which
+    /// the secondary's grey sank into.
+    func quiet() -> some View {
+        modifier(QuietInk())
     }
 
-    /// Names and numbers: as given in the pixel look, and wide and heavy under Glassmorphism.
+    /// Glow's glass, for a pill or a round button floating over the glow: Apple's
+    /// Liquid Glass, which bends the colour behind it. `interactive` for a button,
+    /// so it gives under the finger.
+    func glassPill(interactive: Bool = false) -> some View {
+        glassEffect(.regular.interactive(interactive), in: .capsule)
+    }
+
+    /// Names and numbers: as given in the pixel look, and wide and heavy under Glow.
     func display(_ font: Font) -> some View {
         modifier(DisplayFont(font: font))
     }
 }
 
-/* How round a box is drawn in the look. Under Glassmorphism every box is
+/* How round a box is drawn in the look. Under Glow every box is
    28 points round on Apple's continuous corner (the squircle, whose curve
    eases in rather than starting at once as a circle's arc does), and what
    sits inside one is rounded concentrically: its radius is the box's less
@@ -123,21 +135,38 @@ extension PageStyle {
     func innerRadius(_ pixel: CGFloat, gap: CGFloat) -> CGFloat {
         isGlass ? max(0, Self.glassRadius - gap) : pixel
     }
+
+    /* Under Glow on the phone, the day's picker and its classes sit straight
+       on the page, out of a box: the day is what the page is for, and it was
+       one more box of five the same. The Mac keeps them boxed, as each is
+       half a window there and the box is what holds it together. */
+    var bareDay: Bool {
+        #if os(macOS)
+        false
+        #else
+        isGlass
+        #endif
+    }
 }
 
 private struct BoxSurface: ViewModifier {
     let tint: Color?
     let cornerRadius: CGFloat
+    let filled: Bool
     @Environment(\.pageStyle) private var style
 
     func body(content: Content) -> some View {
         if style.isGlass {
             let shape = RoundedRectangle(cornerRadius: style.boxRadius(cornerRadius), style: .continuous)
-            // the frost alone, with no white over it: over the dark it is about Wrapped's own
-            // raised grey, and over the art the colour comes through
-            content
-                .background { shape.fill(.ultraThinMaterial) }
-                .overlay { shape.strokeBorder(.white.opacity(0.1), lineWidth: 1) }
+            if filled {
+                content
+                    .foregroundStyle(Wrapped.onKey)
+                    .environment(\.onKeyFill, true)
+                    .background { shape.fill(style.keyColor) }
+            } else {
+                content
+                    .background { shape.fill(style.key.panel) }
+            }
         } else {
             content.glassEffect(.regular.tint(tint), in: .rect(cornerRadius: cornerRadius))
         }
@@ -148,13 +177,16 @@ private struct BoxTitle: ViewModifier {
     let tint: Color
     @Environment(\.pageStyle) private var style
 
+    @Environment(\.onKeyFill) private var onKeyFill
+
     func body(content: Content) -> some View {
         if style.isGlass {
             content
                 .labelStyle(.titleOnly)
                 .font(.light(boxTitleStyle))
                 .tracking(0.6)
-                .foregroundStyle(style.keyColor)
+                // grey, not the key: the key is the Next box's and its light's alone
+                .foregroundStyle(onKeyFill ? AnyShapeStyle(Wrapped.onKey.opacity(0.72)) : AnyShapeStyle(.secondary))
         } else {
             content
                 .font(.boxTitle)
@@ -169,6 +201,14 @@ private struct BoxTitle: ViewModifier {
         #else
         .footnote
         #endif
+    }
+}
+
+private struct QuietInk: ViewModifier {
+    @Environment(\.onKeyFill) private var onKeyFill
+
+    func body(content: Content) -> some View {
+        content.foregroundStyle(onKeyFill ? AnyShapeStyle(Wrapped.onKey.opacity(0.72)) : AnyShapeStyle(.secondary))
     }
 }
 
@@ -207,27 +247,31 @@ private struct DisplayFont: ViewModifier {
     }
 }
 
-/// Wrapped's rule between the rows of a list: a hairline in the key.
+/// The rule between the rows of a list: a hairline of white, faint.
 struct KeyRule: View {
     @Environment(\.pageStyle) private var style
+    @Environment(\.onKeyFill) private var onKeyFill
 
     var body: some View {
         Rectangle()
-            .fill(style.keyColor.opacity(0.35))
+            .fill(onKeyFill ? Wrapped.onKey.opacity(0.2) : Color.white.opacity(0.12))
             .frame(height: 1)
             .accessibilityHidden(true)
     }
 }
 
-/// Wrapped's timer line: white, thin, filling from the left as the time runs.
+/// The timer line: thin, filling from the left as the time runs; white, or on a
+/// box filled in the key, the ground's colour.
 struct TimerLine: View {
     let progress: Double
+    @Environment(\.onKeyFill) private var onKeyFill
 
     var body: some View {
+        let ink = onKeyFill ? Wrapped.onKey : .white
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.18))
-                Capsule().fill(.white)
+                Capsule().fill(ink.opacity(0.18))
+                Capsule().fill(ink)
                     .frame(width: geo.size.width * min(1, max(0, progress)))
             }
         }
@@ -239,7 +283,7 @@ struct TimerLine: View {
 // MARK: - Choosing it
 
 /* The two looks side by side, each a small picture of itself, ringed when
-   it is the one; and under Glassmorphism, its three key colours. The same
+   it is the one; and under Glow, its three key colours. The same
    in setup, in the question asked once on opening, and in Settings. */
 struct LookChoice: View {
     @AppStorage(PageLook.key) private var look = PageLook.pixel
@@ -295,7 +339,7 @@ struct LookChoice: View {
     }
 }
 
-/// Glassmorphism's key colour: lilac, coral or lime, each a dot of itself.
+/// Glow's key colour: lilac, coral or lime, each a dot of itself.
 struct KeyPicker: View {
     @Binding var selection: WrappedKey
 
@@ -385,7 +429,7 @@ struct LookQuestion: View {
                 .fixedSize(horizontal: false, vertical: true)
             Text("You can change it any time in Settings.")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(style.isGlass ? AnyShapeStyle(Wrapped.whiteMuted) : AnyShapeStyle(.secondary))
                 .padding(.bottom, 10)
             LookChoice()
             Spacer(minLength: 20)
@@ -394,7 +438,7 @@ struct LookQuestion: View {
                     .font(.headline)
                     .foregroundStyle(Wrapped.onKey)
                     .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(.white, in: .capsule)
+                    .background(style.isGlass ? style.keyColor : .white, in: .capsule)
                     .contentShape(.capsule)
             }
             .buttonStyle(.plain)
@@ -403,6 +447,7 @@ struct LookQuestion: View {
         .frame(maxWidth: 620, maxHeight: .infinity, alignment: .topLeading)
         .frame(maxWidth: .infinity)
         .foregroundStyle(style.isGlass ? style.keyColor : .primary)
+        .fontWidth(style.isGlass ? .expanded : nil)
         .background { LookBackdrop(style: style).ignoresSafeArea() }
         .environment(\.pageStyle, style)
         .preferredColorScheme(.dark)

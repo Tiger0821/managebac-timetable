@@ -1,5 +1,7 @@
 import Foundation
+import SwiftUI
 import RealityKit
+import Metal
 import simd
 #if os(macOS)
 import AppKit
@@ -33,6 +35,12 @@ enum SchoolModel {
         let glow: ModelEntity
         let glowColors: [UnlitMaterial]
         let pin: Entity
+        /// Under Glow, the room's light, in the key, that falls on the walls and floors round it.
+        let lamp: Entity?
+        /// Under Glow, the room's light pooled on the roof round it.
+        let halo: Entity?
+        /// Under Glow, the room's colours from the key's middle to its pale, for its breath.
+        let breathColors: [UnlitMaterial]
     }
 
     /// The school's meshes as plain numbers. They take a moment to work
@@ -57,27 +65,34 @@ enum SchoolModel {
         return g
     }
 
+    /* Built for the look: as it was, in colour, or under Glow (`night`, the
+       key) as a model in a dark room, every part one matte grey by how light
+       its colour is, with the room lit in the key and its light falling on
+       what is round it, and no pin: the light is what marks it. */
     @MainActor
-    static func build(_ geometry: Geometry) -> Built {
+    static func build(_ geometry: Geometry, night: WrappedKey? = nil) -> Built {
         let root = Entity()
-        root.addChild(geometry.grounds.entity())
+        let grey = night != nil
+        root.addChild(geometry.grounds.entity(night: grey))
 
         var layers: [Entity] = []
         var plans: [Entity] = []
         for f in 0..<SchoolMap.floors {
-            let e = geometry.floors[f].entity()
-            let p = geometry.plans[f].entity()
+            let e = geometry.floors[f].entity(night: grey)
+            let p = geometry.plans[f].entity(night: grey)
             p.isEnabled = false
             e.addChild(p)
             root.addChild(e)
             layers.append(e)
             plans.append(p)
         }
-        let roofEntity = geometry.roof.entity()
+        let roofEntity = geometry.roof.entity(night: grey)
         root.addChild(roofEntity)
         layers.append(roofEntity)
 
-        let glowColors = [UnlitMaterial(color: .rgb(0xffd23f)), UnlitMaterial(color: .rgb(0xffb703))]
+        // in colour, two yellows it flashes between; under Glow, the key, steady
+        let glowColors = night.map { key in [UnlitMaterial(color: Color(key.color)), UnlitMaterial(color: Color(key.color))] }
+            ?? [UnlitMaterial(color: .rgb(0xffd23f)), UnlitMaterial(color: .rgb(0xffb703))]
         let glow = ModelEntity(mesh: .generateBox(size: 1), materials: [glowColors[0]])
         glow.isEnabled = false
         root.addChild(glow)
@@ -94,7 +109,94 @@ enum SchoolModel {
         pin.isEnabled = false
         root.addChild(pin)
 
-        return Built(root: root, layers: layers, plans: plans, glow: glow, glowColors: glowColors, pin: pin)
+        var lamp: Entity?
+        if let night {
+            let light = Entity()
+            light.components.set(PointLightComponent(color: Color(night.color), intensity: 1500000, attenuationRadius: 14))
+            light.isEnabled = false
+            root.addChild(light)
+            lamp = light
+        }
+
+        let halo = night.flatMap(halo)
+        if let halo { root.addChild(halo) }
+        // made once here, not each frame: the room picks the one for where its breath is
+        let breathColors: [UnlitMaterial] = night.map { key -> [UnlitMaterial] in
+            (0..<24).map { i in
+                let low = key.ramp[4], high = key.ramp[6]
+                return UnlitMaterial(color: color(low + (high - low) * Double(i) / 23))
+            }
+        } ?? []
+
+        return Built(root: root, layers: layers, plans: plans, glow: glow, glowColors: glowColors, pin: pin, lamp: lamp,
+                     halo: halo, breathColors: breathColors)
+    }
+
+    /* The room's light pooled on the roof round it under Glow: a flat
+       pane lying on the room's top, in the key, brightest at the room and
+       fading out over the roof on every side, as light through a roof
+       would. It lies flat, so nothing stands up out of the school. A unit
+       square, scaled to the room. */
+    @MainActor
+    private static func halo(_ key: WrappedKey) -> Entity? {
+        guard let image = haloImage(), let texture = try? TextureResource(image: image, options: .init(semantic: .raw))
+        else { return nil }
+        // read to its edges and no further, so no light wraps round to the far side
+        let edges = MTLSamplerDescriptor()
+        edges.sAddressMode = .clampToEdge
+        edges.tAddressMode = .clampToEdge
+        edges.minFilter = .linear
+        edges.magFilter = .linear
+        var material = UnlitMaterial(color: color(key.ramp[5]))
+        material.blending = .transparent(opacity: .init(scale: 0.55, texture: .init(texture, sampler: .init(edges))))
+        let pane = ModelEntity(mesh: .generatePlane(width: 1, depth: 1), materials: [material])
+        pane.isEnabled = false
+        return pane
+    }
+
+    /// A colour of the key's, for RealityKit.
+    static func color(_ rgb: SIMD3<Double>) -> Color {
+        #if os(macOS)
+        NSColor(srgbRed: rgb.x, green: rgb.y, blue: rgb.z, alpha: 1)
+        #else
+        UIColor(red: rgb.x, green: rgb.y, blue: rgb.z, alpha: 1)
+        #endif
+    }
+
+    /* How much light there is across the pool (its opacity): full in the
+       middle, where the room is, and falling away smoothly to nothing at
+       the edges, each way on its own, so a long room keeps a long pool. */
+    private static func haloImage() -> CGImage? {
+        let n = 96
+        var bytes = [UInt8](repeating: 0, count: n * n * 4)
+        func fall(_ i: Int) -> Double {
+            let t = abs((Double(i) + 0.5) / Double(n) * 2 - 1)
+            // flat over the room's part, then a soft tail out to the edge
+            let out = max(0, (t - 0.6) / 0.4)
+            return pow(1 - out * out, 3) * exp(-out * 2.2)
+        }
+        for row in 0..<n {
+            for col in 0..<n {
+                let v = UInt8((fall(row) * fall(col) * 255).rounded())
+                let i = (row * n + col) * 4
+                bytes[i] = v; bytes[i + 1] = v; bytes[i + 2] = v; bytes[i + 3] = v
+            }
+        }
+        guard let provider = CGDataProvider(data: Data(bytes) as CFData) else { return nil }
+        return CGImage(width: n, height: n, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: n * 4,
+                       space: CGColorSpaceCreateDeviceRGB(),
+                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue),
+                       provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+    }
+
+    /* A colour of the school as Glow has it: a grey as light as the colour
+       was, within a narrow, dark range, so the roof is still lighter than
+       the grass and the shapes still read, and none of it is a colour. */
+    static func nightGrey(_ hex: UInt32) -> UInt32 {
+        let r = Double((hex >> 16) & 0xff), g = Double((hex >> 8) & 0xff), b = Double(hex & 0xff)
+        let light = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
+        let v = UInt32((26 + light * 62).rounded())
+        return v << 16 | v << 8 | v
     }
 
     // MARK: - The grounds
@@ -540,12 +642,14 @@ struct Painter: Sendable {
         transform = old
     }
 
+    /// The entity, its colours as they are, or at `night` each as Glow's grey (`SchoolModel.nightGrey`), matte.
     @MainActor
-    func entity() -> Entity {
+    func entity(night: Bool = false) -> Entity {
         let e = Entity()
         for color in order {
             guard let mesh = parts[color]?.resource() else { continue }
-            var material = SimpleMaterial(color: .rgb(color), roughness: 0.85, isMetallic: false)
+            var material = SimpleMaterial(color: .rgb(night ? SchoolModel.nightGrey(color) : color),
+                                          roughness: night ? 1 : 0.85, isMetallic: false)
             material.faceCulling = .back
             e.addChild(ModelEntity(mesh: mesh, materials: [material]))
         }

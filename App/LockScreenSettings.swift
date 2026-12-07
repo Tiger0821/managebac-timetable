@@ -53,7 +53,7 @@ struct LockScreenSettings: View {
                       systemImage: justShown ? "checkmark" : "lock.rectangle.on.rectangle")
                     .contentTransition(.symbolEffect(.replace))
                     .font(.body.weight(.semibold))
-                    // under Glassmorphism, Wrapped's white pill with the words in the ground's colour
+                    // under Glow, Wrapped's white pill with the words in the ground's colour
                     .foregroundStyle(style.isGlass ? AnyShapeStyle(Wrapped.onKey) : AnyShapeStyle(.white))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 4)

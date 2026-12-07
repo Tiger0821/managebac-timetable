@@ -39,7 +39,7 @@ struct SettingsPanel: View {
                             .display(.largeTitle.weight(.bold))
                     }
 
-                    // Glassmorphism keeps the main screen to the day, so whose timetable it is lives here, first
+                    // Glow keeps the main screen to the day, so whose timetable it is lives here, first
                     if style.isGlass {
                         you(hint: "Your form, your classes and your clubs.")
                     }
@@ -84,7 +84,7 @@ struct SettingsPanel: View {
                              : "Tap a class in the day's list to see its homework. Timetable reads what's set from your ManageBac, signed in as you.")
                     }
 
-                    // the pixel look keeps it here; Glassmorphism has it first (see the top)
+                    // the pixel look keeps it here; Glow has it first (see the top)
                     if !style.isGlass {
                         you(hint: "Your form, your classes and your clubs. Tapping your name under the clock opens this too.")
                     }
@@ -158,7 +158,7 @@ struct SettingsPanel: View {
     }
 }
 
-/// Glassmorphism's frosted pill, only under it.
+/// Glow's frosted pill, only under it.
 private struct GlassPillIf: ViewModifier {
     let on: Bool
     init(_ on: Bool) { self.on = on }

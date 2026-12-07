@@ -1,6 +1,6 @@
 import SwiftUI
 
-/* Glassmorphism's colours and art, wherever they are drawn: the app's page
+/* Glow's colours and art, wherever they are drawn: the app's page
    (PageLook, WrappedField), and the widgets and the Live Activity, which
    take the look the app last picked (SharedLook). */
 
@@ -33,21 +33,31 @@ enum WrappedKey: String, CaseIterable, Identifiable {
         }
     }
 
-    /* The art's eight colours, from the dark halo at its faint edge to the
-       hottest core. The ramp never keeps to the key's own hue: lilac's art
-       glows green and gold at its middle, coral's blue, lime's violet. */
+    /* The glow's eight colours, from the dark halo at its faint edge to the
+       hottest core. Each keeps to its key's own family, warming a little
+       towards the middle as a lit thing does: lilac from indigo through
+       violet to a pale rose, coral from oxblood to apricot, lime from moss to
+       cream. (Wrapped's own ramps left the hue: lilac's glowed green and gold,
+       so the page picked as lilac read green.) */
     var ramp: [SIMD3<Double>] {
         switch self {
-        case .lilac: [0x2B234B, 0x5138C7, 0x6A82DF, 0x6BA584, 0x568320, 0x6F9B41, 0xBDEFE8, 0xE3C976].map(rgb)
-        case .coral: [0x4F262A, 0xA03936, 0xB76038, 0x849B3D, 0x3AD457, 0x2EAF9B, 0x4891EE, 0xA9FFFA].map(rgb)
-        case .lime: [0x2C4423, 0x4E792A, 0x856A3D, 0xC34D5F, 0xA85597, 0x7E69F0, 0xA1BCF8, 0xB5E4FB].map(rgb)
+        case .lilac: [0x221C42, 0x34289A, 0x5641D8, 0x7A63F0, 0xA07FF2, 0xC69AE8, 0xE6BCE6, 0xFBE4F0].map(rgb)
+        case .coral: [0x3A1A1E, 0x7A2430, 0xB8363F, 0xE0575A, 0xF07B6E, 0xF6A07E, 0xFBC59A, 0xFFE7C8].map(rgb)
+        case .lime: [0x1F2E14, 0x2F5A1E, 0x4C8A26, 0x77B52E, 0xA2D93E, 0xC9F06A, 0xE4F79E, 0xF7FFD6].map(rgb)
         }
     }
 
-    /* A point of the art, from how bright the light is there, 0 to 1: the
-       ground where there is next to none, then up the ramp. As After
-       Effects' Colorama does with a blurred shape, which is how Wrapped's
-       art is made. */
+    /// A box on the page: the ground raised a step, with a touch of the key in it,
+    /// so the boxes belong to the colour picked. Solid: the words on it never have
+    /// the glow moving about behind them.
+    var panel: Color {
+        let raised = SIMD3<Double>(repeating: 0x27) / 255
+        return Color(rgb: raised + (keyRGB - raised) * 0.06)
+    }
+
+    /* A point of the glow, from how bright the light is there, 0 to 1: the
+       ground where there is next to none, then up the ramp, as After
+       Effects' Colorama does with a blurred shape. */
     func fieldColor(_ intensity: Double) -> Color {
         let ramp = ramp
         let amount = min(1, max(0, (intensity - 0.03) / 0.15))
@@ -62,12 +72,13 @@ enum WrappedKey: String, CaseIterable, Identifiable {
        it has faded into the ground. The light falls off softly and is a
        little rippled, on a scale of `scale` points, so the ramp's colours
        lie in bands; `time` moves the bands in towards the middle. */
-    func pool(spread: Double, scale: Double, time: Double = 0) -> Gradient {
+    /// `peak` is how bright its core gets, 1 being the ramp's palest colour.
+    func pool(spread: Double, scale: Double, time: Double = 0, peak: Double = 1) -> Gradient {
         let steps = 40
         let stops = (0...steps).map { step in
             let along = Double(step) / Double(steps)
             let r = along * spread * 2
-            let light = exp(-pow(r / spread, 2)) * (0.86 + 0.14 * cos(r / scale * 15 - time * 1.16))
+            let light = peak * exp(-pow(r / spread, 2)) * (0.86 + 0.14 * cos(r / scale * 15 - time * 1.16))
             return Gradient.Stop(color: fieldColor(light), location: along)
         }
         return Gradient(stops: stops)
@@ -98,7 +109,7 @@ private extension Color {
 }
 
 extension Font {
-    /// Glassmorphism's heavy face: names, numbers, the data in a sentence.
+    /// Glow's heavy face: names, numbers, the data in a sentence.
     static func heavy(_ style: Font.TextStyle) -> Font {
         .system(style, weight: .black).width(.expanded)
     }
@@ -135,12 +146,12 @@ enum WrappedGrain {
 /* The look the widgets and the Live Activity are drawn in. They can't see
    the app's own settings, so the app writes the look here, in the defaults
    it shares with them, each time it is picked: the key colour under
-   Glassmorphism, or "pixel". */
+   Glow, or "pixel". */
 enum SharedLook {
     private static let storeKey = "widgetLook"
     private static var defaults: UserDefaults { UserDefaults(suiteName: Profile.group) ?? .standard }
 
-    /// Glassmorphism's key when that is the look; nil for Pixel.
+    /// Glow's key when that is the look; nil for Pixel.
     static var key: WrappedKey? {
         defaults.string(forKey: storeKey).flatMap(WrappedKey.init(rawValue:))
     }
@@ -156,16 +167,16 @@ enum SharedLook {
 }
 
 extension EnvironmentValues {
-    /// Glassmorphism's key colour where a widget or the Live Activity is drawn in it; nil for Pixel.
+    /// Glow's key colour where a widget or the Live Activity is drawn in it; nil for Pixel.
     @Entry var wrappedKey: WrappedKey? = nil
 }
 
 extension Color {
-    /// This colour in Pixel; under Glassmorphism, the key, which every word and number is in.
+    /// This colour in Pixel; under Glow, the key, which every word and number is in.
     func keyed(_ key: WrappedKey?) -> Color { key?.color ?? self }
 }
 
-/* Glassmorphism where nothing can move: behind a widget, and behind the
+/* Glow where nothing can move: behind a widget, and behind the
    Live Activity on the Lock Screen. The ground, and one pool of the art
    rising from the bottom right-hand corner, low, so the words keep to the
    dark; it is the page's bottom pool, held still. A widget has grain over

@@ -20,7 +20,7 @@ import SwiftUI
    of the window, and the person would rather set the glass with the two
    sliders alone. With Reduce Transparency on, the glass is solid. */
 enum MacBackdrop: String, CaseIterable, Identifiable {
-    /* Glassmorphism is the third choice beside them, but it is the page's
+    /* Glow is the third choice beside them, but it is the page's
        look (`PageLook.swift`), shared with setup and the phone, and not kept
        here: picked, it is `PageLook.glassmorphism`, and this keeps the sky or
        the glass to go back to. */
@@ -32,7 +32,7 @@ enum MacBackdrop: String, CaseIterable, Identifiable {
         switch self {
         case .sky: "Weather Sky"
         case .glass: "Liquid Glass"
-        case .wrapped: "Glassmorphism"
+        case .wrapped: "Glow"
         }
     }
 

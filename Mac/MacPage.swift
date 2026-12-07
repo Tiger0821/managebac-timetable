@@ -25,7 +25,7 @@ struct MacPage: View {
     @AppStorage(MacBackdrop.key) private var backdropChoice = MacBackdrop.sky
     @AppStorage(MacBackdrop.clearKey) private var clear = MacBackdrop.clearDefault
     @AppStorage(MacBackdrop.blurKey) private var blur = MacBackdrop.blurDefault
-    /// The page's look (`PageLook.swift`): Glassmorphism, or the backdrop above with the pixel look's boxes.
+    /// The page's look (`PageLook.swift`): Glow, or the backdrop above with the pixel look's boxes.
     @AppStorage(PageLook.key) private var look = PageLook.pixel
     @AppStorage(WrappedKey.key) private var lookKey = WrappedKey.lilac
     @AppStorage(PageLook.askedKey) private var lookAsked = false
@@ -102,7 +102,7 @@ struct MacPage: View {
     }
 
     private var style: PageStyle { PageStyle(look: look, key: lookKey) }
-    /// Glassmorphism, Wrapped's art behind the window's page.
+    /// Glow, Wrapped's art behind the window's page.
     private var wrapped: Bool { look == .glassmorphism }
     /// The window as a pane of glass, which is the pixel look's.
     private var glass: Bool { !wrapped && backdropChoice == .glass }
@@ -188,7 +188,7 @@ struct MacPage: View {
                     .ignoresSafeArea()
             }
             // every sky is dark at the top, so over one the page is always in its dark colours;
-            // glass takes the Mac's own, Light or Dark; Glassmorphism is on Wrapped's near-black
+            // glass takes the Mac's own, Light or Dark; Glow is on Wrapped's near-black
             .preferredColorScheme(glass ? nil : .dark)
             .keyInk()
         }
@@ -259,7 +259,7 @@ struct MacPage: View {
             .allowsHitTesting(false)
         }
         // a halo of light round the words (光暈), over the sky and the glass alike: close and bright, then
-        // wide and faint. Glassmorphism's words are in its key, on the dark, and have none
+        // wide and faint. Glow's words are in its key, on the dark, and have none
         .shadow(color: .white.opacity(wrapped ? 0 : 0.55), radius: 3)
         .shadow(color: .white.opacity(wrapped ? 0 : 0.3), radius: 12)
         // whose timetable it is, between the day and the weather. Up in the title bar it was hard

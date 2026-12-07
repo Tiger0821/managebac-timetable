@@ -23,7 +23,7 @@ extension View {
     }
 }
 
-/* Glassmorphism, where the app last picked it: every word and number in
+/* Glow, where the app last picked it: every word and number in
    its key colour, names in its wide, heavy face, and, on the Home Screen in
    full colour, its dark ground with the art in a corner (Backdrop), so the
    words are white whether the phone is light or dark. Tinted and clear
@@ -43,7 +43,7 @@ private struct WidgetLook: ViewModifier {
 
 extension View {
     /// A name or a number in a widget: `pixel` in the pixel look, and under
-    /// Glassmorphism `size` in its wide, heavy face. The weight and width are
+    /// Glow `size` in its wide, heavy face. The weight and width are
     /// set on the text, not carried in the font (Font.heavy): a widget drew
     /// those at the regular weight.
     @ViewBuilder
@@ -56,7 +56,7 @@ extension View {
     }
 }
 
-/// Glassmorphism's thin line between rows, in the key.
+/// Glow's thin line between rows, in the key.
 struct KeyLine: View {
     let key: WrappedKey
 
@@ -101,7 +101,7 @@ struct BellBar: View {
             EmptyView()
         }
         .progressViewStyle(.linear)
-        // under Glassmorphism the bar of the class that is on is white, as on the page
+        // under Glow the bar of the class that is on is white, as on the page
         .tint(key == nil ? segment.segment.tint : .white)
     }
 }
@@ -131,7 +131,7 @@ struct LeadIn: View {
 /// One upcoming class: colour bar, name, time and room.
 struct UpcomingRow: View {
     let item: TimedSegment
-    /// Which class of the day it is, which Glassmorphism puts where the colour bar was.
+    /// Which class of the day it is, which Glow puts where the colour bar was.
     var number: Int? = nil
     @Environment(\.wrappedKey) private var key
 
@@ -265,7 +265,7 @@ struct FocusBlock: View {
 }
 
 /// The colour behind a Home Screen widget: the subject's tint washing in from
-/// the corner, or under Glassmorphism its ground and art. Lock Screen widgets
+/// the corner, or under Glow its ground and art. Lock Screen widgets
 /// keep the system's own.
 struct Backdrop: View {
     @Environment(\.widgetFamily) private var family

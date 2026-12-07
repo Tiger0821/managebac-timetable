@@ -125,7 +125,7 @@ struct HolidayBlock: View {
     let now: Date
     @Environment(\.wrappedKey) private var key
 
-    /// The count: rounded in Pixel, wide and heavy under Glassmorphism.
+    /// The count: rounded in Pixel, wide and heavy under Glow.
     private func figures(_ text: Text, _ size: CGFloat) -> some View {
         text.widgetName(.system(size: size, weight: .bold, design: .rounded), .system(size: size), key: key)
     }

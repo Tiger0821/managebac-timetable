@@ -239,7 +239,7 @@ extension ClassActivityAttributes {
 
     /// Its colour as it goes on black, which the panel and the island are
     /// whatever the phone is set to.
-    /// A block's colour: its subject's in Pixel, and under Glassmorphism the key.
+    /// A block's colour: its subject's in Pixel, and under Glow the key.
     func tint(_ block: Block, _ key: WrappedKey?) -> Color {
         if let key { return key.color }
         if block.isLesson { return Timetable.tone(for: block.tint).onDark }
@@ -271,7 +271,7 @@ struct TimeSwitch<Panel: View>: View {
             ZStack {
                 /* What the panels are added onto. A panel is black but for
                    what is written on it, and black adds nothing, so under
-                   Glassmorphism its ground and art show through every one,
+                   Glow its ground and art show through every one,
                    drawn once for the whole day. */
                 if let key {
                     WrappedCorner(key: key, grain: false)
@@ -609,7 +609,7 @@ struct BlockPanel: View {
                        countdown, some 23 KB a break and five on the fullest
                        day, was more than an iPhone on iOS 27.2 would take,
                        which on those days showed nothing at all. Under
-                       Glassmorphism it is counted down after all, as asked
+                       Glow it is counted down after all, as asked
                        for; see the README for what that weighs. */
                     Text("\(Int((block.end.timeIntervalSince(block.start) / 60).rounded())) min")
                         .font(.countdown(30))
