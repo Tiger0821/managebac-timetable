@@ -749,7 +749,9 @@ struct DayPicker: View {
                         .font(.system(size: 8, weight: .bold))
                 }
                 .foregroundStyle(.white.opacity(0.75))
-                .frame(width: Self.big ? 58 : 52)
+                // "Even" is the longer word, and it has a margin of its own inside the box
+                .padding(.horizontal, 6)
+                .frame(width: Self.big ? 66 : 60)
                 .frame(minHeight: Self.big ? 46 : 44)
                 .background(.white.opacity(0.07), in: chip)
                 .overlay { chip.strokeBorder(.white.opacity(0.14), lineWidth: 1) }

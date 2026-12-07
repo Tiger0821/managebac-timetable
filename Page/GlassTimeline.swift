@@ -326,12 +326,13 @@ private struct TimelineClass: View {
     private func details(_ lesson: Lesson) -> some View {
         let staff = showsStaff ? lesson.staff.joined(separator: ", ") : ""
         if !lesson.room.isEmpty || !staff.isEmpty {
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 2) {
                 if !lesson.room.isEmpty {
                     NarrowingText(text: lesson.room, font: { .system(.subheadline).width($0) })
                 }
+                // smaller than the room: the smallest text size there is
                 if !staff.isEmpty {
-                    NarrowingText(text: "(\(staff))", font: { .system(.subheadline).width($0) })
+                    NarrowingText(text: "(\(staff))", font: { .system(.caption2).width($0) })
                 }
             }
             .foregroundStyle(.secondary)
