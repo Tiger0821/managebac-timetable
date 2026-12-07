@@ -764,9 +764,29 @@ struct DayPicker: View {
                     dayButton(week * 5 + weekday)
                 }
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { trackWidth = $0 }
+            // one pill under the days, slid along to the one shown (two pills, one fading
+            // in as the other faded out, left a ghost of each on the way)
+            .background(alignment: .leading) {
+                if trackWidth > 0 {
+                    Capsule()
+                        .fill(style.keyColor)
+                        .frame(width: trackWidth / 5)
+                        .offset(x: CGFloat(shown % 5) * trackWidth / 5)
+                }
+            }
+            #if os(iOS)
+            .gesture(HoldAndSlide { slide(to: $0, week: week) })
+            #endif
             .padding(Self.trackInset)
             // round at the ends, as the pill in it is
             .background(style.bareDay ? style.key.panel : Wrapped.scrim, in: .capsule)
+            // held, it swells a little, and the finger slides the pill from day to day
+            .scaleEffect(scrubbing ? 1.03 : 1)
+            .animation(.snappy, value: scrubbing)
+            .sensoryFeedback(.selection, trigger: shown)
+            .sensoryFeedback(.impact(weight: .light), trigger: scrubbing) { _, held in held }
+            breaksButton
         }
         /* Under Glow only the pill moves when a day is picked. The list under
            them is swapped at once, as a tab is: animated, a shorter day slid
@@ -818,7 +838,48 @@ struct DayPicker: View {
     static let inset: CGFloat = 10
     /// Under Glow, the track's padding round the pill.
     static let trackInset: CGFloat = 4
-    @Namespace private var pill
+    /// Whether a finger is holding the track, sliding the pill along it.
+    @State private var scrubbing = false
+    /// How wide the track's five days are, to tell which one a finger is over.
+    @State private var trackWidth: CGFloat = 0
+    @AppStorage(GlassTimeline.showsBreaksKey) private var showsBreaks = true
+
+    /* Held a moment, then slid along: the day under the finger is picked as
+       it goes, with a tick at each (`x` across the five days; nil, let go).
+       A tap is still each day's own button. */
+    private func slide(to x: CGFloat?, week: Int) {
+        guard let x else {
+            scrubbing = false
+            return
+        }
+        scrubbing = true
+        guard trackWidth > 0 else { return }
+        let weekday = min(4, max(0, Int(x / (trackWidth / 5))))
+        let day = week * 5 + weekday
+        let pick = day == followed ? nil : day
+        if picked != pick { picked = pick }
+    }
+
+    /* Beside the track, a round button that lists the short breaks or leaves
+       them out (Settings › Day says the same): lit with them in, dim without. */
+    private var breaksButton: some View {
+        Button {
+            showsBreaks.toggle()
+        } label: {
+            Image(systemName: "cup.and.saucer.fill")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.white.opacity(showsBreaks ? 1 : 0.35))
+                .frame(width: Self.big ? 46 : 44, height: Self.big ? 46 : 44)
+                .background(.white.opacity(showsBreaks ? 0.16 : 0.04), in: .circle)
+                .overlay { Circle().strokeBorder(.white.opacity(0.14), lineWidth: 1) }
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.impact(weight: .light), trigger: showsBreaks)
+        .animation(.snappy, value: showsBreaks)
+        .accessibilityLabel("Breaks")
+        .accessibilityValue(showsBreaks ? "Shown" : "Hidden")
+    }
 
     /// Larger on a Mac, where the picker is a window's half and not a
     /// phone's width, and the days read small across it.
@@ -861,13 +922,6 @@ struct DayPicker: View {
                 .frame(maxWidth: .infinity, minHeight: (Self.big ? 46 : 44) - 2 * Self.trackInset)
                     // the day shown on a pill of the key, the rest white on the track, a day off greyed
                     .foregroundStyle(isShown ? Wrapped.onKey : holiday != nil ? Color.white.opacity(0.4) : .white)
-                    .background {
-                        if isShown {
-                            Capsule()
-                                .fill(style.keyColor)
-                                .matchedGeometryEffect(id: "pill", in: pill)
-                        }
-                    }
                     .contentShape(.rect)
             } else {
                 VStack(spacing: 3) {
@@ -892,6 +946,69 @@ struct DayPicker: View {
         .accessibilityAddTraits(isShown ? .isSelected : [])
     }
 }
+
+#if os(iOS)
+/* A finger held still on the day track a moment, then moved along it.
+   UIKit's long press, as the boxes' own (HoldAndDrag) is: SwiftUI's never
+   began over the days' buttons in the scrolling page. On the track it comes
+   before the hold that lifts the row to move it (that one waits for this
+   to fail), it goes along with the days' buttons until it begins and then
+   takes the touch from them, and once it has begun the page doesn't scroll. */
+private struct HoldAndSlide: UIGestureRecognizerRepresentable {
+    /// Where the finger is across the view, as it moves; nil when it lets go.
+    let moved: (CGFloat?) -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> First {
+        First()
+    }
+
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let hold = UILongPressGestureRecognizer()
+        hold.minimumPressDuration = 0.3
+        hold.delegate = context.coordinator
+        return hold
+    }
+
+    func handleUIGestureRecognizerAction(_ hold: UILongPressGestureRecognizer, context: Context) {
+        switch hold.state {
+        case .began:
+            context.coordinator.takeTouch()
+            moved(context.converter.localLocation.x)
+        case .changed:
+            moved(context.converter.localLocation.x)
+        default:
+            moved(nil)
+        }
+    }
+
+    final class First: NSObject, UIGestureRecognizerDelegate {
+        private let others = NSHashTable<UIGestureRecognizer>.weakObjects()
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                               shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            // not the page's scrolling, nor the hold that lifts the row; the buttons' own, yes
+            guard !(other is UIPanGestureRecognizer), !(other.delegate is HoldAndDrag.Alongside) else { return false }
+            others.add(other)
+            return true
+        }
+
+        /// The row's own hold, to lift it and move it, waits until this one fails.
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                               shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+            other.delegate is HoldAndDrag.Alongside
+        }
+
+        /// The days' buttons, turned off and on again, so the one under the finger isn't picked on letting go.
+        func takeTouch() {
+            for other in others.allObjects {
+                other.isEnabled = false
+                other.isEnabled = true
+            }
+            others.removeAllObjects()
+        }
+    }
+}
+#endif
 
 extension Snapshot {
     /* The day the page is on when left to follow the clock: the one the

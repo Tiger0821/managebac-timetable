@@ -27,7 +27,11 @@
 - "G: Weekly Alignment" is "Weekly Alignment" everywhere.
 - The homework badge is off the timeline rows; hold a row for its
   homework. Its other menu item is now "Location".
-- Settings › Day › Show breaks hides the short breaks; lunch stays.
+- Settings › Day › Show breaks hides the short breaks; lunch stays. The
+  round cup button at the end of the day picker does the same.
+- Hold the day track and slide along it: the pill follows the finger from
+  day to day, with a tick at each. Holding the Odd box still lifts the row
+  to move it.
 - 1F's short wing in the 3D school is one room, the MYP Library, and
   台東服務社 meets there.
 - "Colour" is spelled "color" in the app.
