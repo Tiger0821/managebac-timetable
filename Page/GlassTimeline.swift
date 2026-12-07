@@ -405,17 +405,13 @@ private struct TimelineBreak: View {
     @ViewBuilder
     private func off(short: Bool) -> some View {
         if short {
-            // on a small branch curling off the line, and ruled across, so it reads as
-            // the gap between two classes and not as a third line of the one above it
-            HStack(spacing: 8) {
-                Text("\(segment.title) · \(segment.minutes) min")
-                    .font(.light(.caption))
-                    .fixedSize()
-                Rectangle()
-                    .frame(height: 1)
-                    .opacity(0.35)
-            }
-            .foregroundStyle(Self.red)
+            // on a small branch curling off the line, so it reads as the gap between
+            // two classes and not as a third line of the one above it
+            Text("\(segment.title) · \(segment.minutes) min")
+                .font(.light(.caption))
+                .fixedSize()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .foregroundStyle(Self.red)
             .background(alignment: .leading) {
                 Branch()
                     .stroke(Self.red.opacity(0.75), style: StrokeStyle(lineWidth: 2, lineCap: .round))
