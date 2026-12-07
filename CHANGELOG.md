@@ -13,9 +13,10 @@
 - On a day picked by hand, no dot is white: nothing on that day is next.
 - The holiday countdown's number is hollow, cut out of its box so the
   glow behind shows through.
-- Picking a shorter day no longer slides the Next holiday box up from the
-  bottom of the screen: the day list keeps the height of the fortnight's
-  longest day.
+- Picking a day swaps the list at once, as a tab does; only the day chips
+  move. A shorter day no longer slides the Next holiday box up from the
+  bottom of the screen like a sheet.
+- The Next box's countdown is short: "in 11h 1m".
 - Pulling the page down past the top no longer floods the top with light.
 
 ## 2.4 — Glow: the light is alive

@@ -501,6 +501,8 @@ struct NowCard: View {
                             .font(.light(.footnote))
                             .monospacedDigit()
                             .quiet()
+                            .accessibilityLabel("in " + Duration.seconds(minutesLeft(until: next.start) * 60)
+                                .formatted(.units(allowed: [.hours, .minutes], width: .wide)))
                     }
                 }
                 if snapshot.isToday {
@@ -621,11 +623,13 @@ struct NowCard: View {
 
     private func minutesLeft(_ item: TimedSegment) -> Int { minutesLeft(until: item.end) }
 
-    /// "in 14 h 57 min", while it is under a day off; past that the day's name says enough.
+    /// "in 14h 57m", while it is under a day off; past that the day's name says enough.
+    /// Short, in Glow's wide face: "in 14 h 57 min" spread across the box's top line.
     private func waitText(until date: Date) -> String? {
         let minutes = minutesLeft(until: date)
         guard minutes < 24 * 60 else { return nil }
-        return minutes < 60 ? "in \(minutes) min" : "in \(minutes / 60) h \(minutes % 60) min"
+        return minutes < 60 ? "in \(minutes) min"
+            : minutes % 60 == 0 ? "in \(minutes / 60)h" : "in \(minutes / 60)h \(minutes % 60)m"
     }
 
     private func minutesLeft(until date: Date) -> Int {
@@ -734,7 +738,7 @@ struct DayPicker: View {
         let row = HStack(spacing: 6) {
             Button {
                 let other = (shown + 5) % 10
-                withAnimation(.snappy) { picked = other == followed ? nil : other }
+                picked = other == followed ? nil : other
             } label: {
                 VStack(spacing: 3) {
                     Text(Timetable.weekMarks[week])
@@ -758,6 +762,11 @@ struct DayPicker: View {
                 dayButton(week * 5 + weekday)
             }
         }
+        /* Under Glow only the chips move when a day is picked. The list under
+           them is swapped at once, as a tab is: animated, a shorter day slid
+           the box under it up from the bottom edge, which read as a sheet
+           popping up. */
+        .animation(.snappy, value: shown)
         if style.bareDay {
             row
         } else {
@@ -815,7 +824,12 @@ struct DayPicker: View {
         return Button {
             // picking the day the clock is on anyway is going back to the clock,
             // not a pick: left as one, "Today" stayed up over today's own list
-            withAnimation(.snappy) { picked = day == followed ? nil : day }
+            let pick = day == followed ? nil : day
+            if style.isGlass {
+                picked = pick
+            } else {
+                withAnimation(.snappy) { picked = pick }
+            }
         } label: {
             if style.isGlass {
                 // Wrapped's chips, the day's name alone, small and in the middle
@@ -1020,7 +1034,7 @@ struct DayCard: View {
             Spacer(minLength: 0)
             if picked != nil {
                 Button {
-                    withAnimation(.snappy) { picked = nil }
+                    picked = nil
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "arrow.uturn.backward")
@@ -1163,25 +1177,6 @@ struct DayOffNotice: View {
     }
 }
 
-/* Under Glow, each of the fortnight's days laid out unseen under the one
-   shown, so the list is always as tall as the longest of them and the
-   boxes under it stay where they are as days are picked. (Picking a
-   shorter day slid the next box up from the bottom edge, which read as a
-   sheet popping up.) Laid out again only if the timetable changes. */
-private struct LongestDay: View, Equatable {
-    let lines: [[Segment]]
-
-    var body: some View {
-        ZStack(alignment: .top) {
-            ForEach(lines.indices, id: \.self) { index in
-                GlassTimeline(line: lines[index], live: false, now: .distantPast)
-            }
-        }
-        .hidden()
-        .accessibilityHidden(true)
-    }
-}
-
 /// One day, in order. When it is today, what's done is greyed back and the
 /// block running now fills across as it runs down. A day off for a holiday
 /// has none of it: the cycle's classes for that day are not on, and are
@@ -1198,23 +1193,6 @@ struct DayList: View {
     @Environment(\.pageStyle) private var style
 
     var body: some View {
-        if style.isGlass {
-            // as tall as the longest day whichever is shown, so the boxes under it stay put
-            ZStack(alignment: .top) {
-                LongestDay(lines: Self.distinct(Timetable.lines)).equatable()
-                content
-            }
-        } else {
-            content
-        }
-    }
-
-    private static func distinct(_ lines: [[Segment]]) -> [[Segment]] {
-        var seen = Set<[Segment]>()
-        return lines.filter { seen.insert($0).inserted }
-    }
-
-    private var content: some View {
         Group {
             if let dayOff {
                 VStack(spacing: 4) {
