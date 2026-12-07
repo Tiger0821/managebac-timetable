@@ -765,7 +765,8 @@ struct DayPicker: View {
                 }
             }
             .padding(Self.trackInset)
-            .background(style.bareDay ? style.key.panel : Wrapped.scrim, in: chip)
+            // round at the ends, as the pill in it is
+            .background(style.bareDay ? style.key.panel : Wrapped.scrim, in: .capsule)
         }
         /* Under Glow only the pill moves when a day is picked. The list under
            them is swapped at once, as a tab is: animated, a shorter day slid
@@ -842,23 +843,27 @@ struct DayPicker: View {
             }
         } label: {
             if style.isGlass {
-                // Wrapped's chips, the day's name alone, small and in the middle
-                VStack(spacing: 3) {
-                    Text(Timetable.dayNames[weekday])
-                        .font((Self.big ? Font.system(size: 13) : .caption).weight(.black).width(.expanded))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                    // today, marked as the pixel look marks it, in the chip's own ink
-                    Circle()
-                        .fill(day == today ? AnyShapeStyle(.foreground) : AnyShapeStyle(.clear))
-                        .frame(width: 4, height: 4)
-                }
+                // Wrapped's chips, the day's name alone, small and in the very middle
+                Text(Timetable.dayNames[weekday])
+                    .font((Self.big ? Font.system(size: 13) : .caption).weight(.black).width(.expanded))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    // today, marked as the pixel look marks it, in the chip's own ink: under the
+                    // name and taking no room, so the name stays in the middle of its pill
+                    .overlay(alignment: .bottom) {
+                        if day == today {
+                            Circle()
+                                .fill(.foreground)
+                                .frame(width: 4, height: 4)
+                                .offset(y: 7)
+                        }
+                    }
                 .frame(maxWidth: .infinity, minHeight: (Self.big ? 46 : 44) - 2 * Self.trackInset)
                     // the day shown on a pill of the key, the rest white on the track, a day off greyed
                     .foregroundStyle(isShown ? Wrapped.onKey : holiday != nil ? Color.white.opacity(0.4) : .white)
                     .background {
                         if isShown {
-                            RoundedRectangle(cornerRadius: max(4, chipRadius - Self.trackInset), style: .continuous)
+                            Capsule()
                                 .fill(style.keyColor)
                                 .matchedGeometryEffect(id: "pill", in: pill)
                         }
