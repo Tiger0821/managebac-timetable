@@ -1,9 +1,7 @@
 import SwiftUI
 import WebKit
-#if os(iOS)
 import LocalAuthentication
 import Security
-#endif
 
 /* What is shown of the homework (ManageBac.swift reads it): a class's
    tasks, opened by clicking the class in the day's list; the Homework box,
@@ -19,17 +17,16 @@ import Security
 /// waited for ever. Such an account is said to be one, with the way out of
 /// it, back to the login form.
 ///
-/// On the phone, the login that got to a student page is kept in the
-/// phone's keychain, behind Face ID (`SavedLogin`), and the next time the
-/// form comes up it is filled in and sent after one look. It stays kept
-/// after signing out, as a bank's app keeps its Face ID sign-in, until
-/// "Forget" or a password ManageBac turns down.
+/// The login that got to a student page is kept in the device's keychain,
+/// behind Face ID on the phone and Touch ID on the Mac (`SavedLogin`), and
+/// the next time the form comes up it is filled in and sent after one look
+/// or one touch. It stays kept after signing out, as a bank's app keeps its
+/// Face ID sign-in, until "Forget" or a password ManageBac turns down.
 struct ManageBacSignIn: View {
     @State private var sheet = SignInPage()
     private var page: WebPage { sheet.page }
     /// The account the page landed in is a parent's or a teacher's: "parent" or "teacher".
     @State private var role: String?
-    #if os(iOS)
     /// The account whose login is kept, when one is ("" when the keychain won't say whose).
     @State private var saved = SavedLogin.name
     @State private var filling = Filling.unasked
@@ -39,14 +36,13 @@ struct ManageBacSignIn: View {
     private enum Filling {
         /// The kept login hasn't been offered yet.
         case unasked
-        /// Face ID is up.
+        /// Face ID or Touch ID is up.
         case asking
         /// The kept login has gone to ManageBac.
         case sent
-        /// Offered, turned down by Face ID, or none: the form is there to type in.
+        /// Offered, turned down at Face ID or Touch ID, or none: the form is there to type in.
         case done
     }
-    #endif
 
     /* ManageBac's form turns AutoFill off for the password and doesn't say
        the email box holds the account's name. A few lines of script, run on
@@ -69,7 +65,6 @@ struct ManageBacSignIn: View {
         })();
         """
 
-    #if os(iOS)
     /* What was sent from ManageBac's sign-in form, handed to the app as it
        goes. It runs in a world of the app's own, beside the page's: ManageBac's
        scripts can neither see it nor send to it. Kept only once the login
@@ -131,7 +126,6 @@ struct ManageBacSignIn: View {
         button ? form.requestSubmit(button) : form.requestSubmit();
         return true;
         """
-    #endif
 
     var body: some View {
         VStack(spacing: 0) {
@@ -179,21 +173,17 @@ struct ManageBacSignIn: View {
             guard let url, url.host() == ManageBac.school.host() else { return }
             if url.path().hasPrefix("/student") {
                 role = nil
-                #if os(iOS)
                 if let login = sheet.catcher.caught {
                     SavedLogin.save(login)
+                    saved = SavedLogin.name
                     sheet.catcher.caught = nil
                 }
-                #endif
                 Task { await Homework.shared.signedIn() }
             } else if let other = ["parent", "teacher"].first(where: { url.path().hasPrefix("/\($0)") }) {
                 role = other
-                #if os(iOS)
                 sheet.catcher.caught = nil
-                #endif
             }
         }
-        #if os(iOS)
         .onChange(of: page.isLoading) { _, loading in
             guard !loading, let url = page.url, url.host() == ManageBac.school.host() else { return }
             let path = url.path()
@@ -203,31 +193,37 @@ struct ManageBacSignIn: View {
                 Task { await lookForTurnDown() }
             }
         }
-        #endif
     }
 
     /// Under the title: what becomes of the password.
     @ViewBuilder private var note: some View {
-        #if os(iOS)
+        let unlock = SavedLogin.unlock
         if turnedDown {
             Text("ManageBac turned the kept password down, so Timetable has forgotten it. Type it in, and it will be kept again.")
                 .font(.footnote)
                 .foregroundStyle(.red)
                 .fixedSize(horizontal: false, vertical: true)
         } else if saved != nil {
-            Text("Your login is kept on this device alone, behind Face ID, and signs you in with one look.")
+            Text("Your login is kept on this \(SavedLogin.device) alone, behind \(unlock.name), and signs you in \(unlock.how).")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         } else {
-            Text("Fill your login in once with Passwords and you are signed in; it is then kept on this device alone, behind Face ID, to sign you in with one look.")
+            #if os(iOS)
+            Text("Fill your login in once with Passwords and you are signed in; it is then kept on this \(SavedLogin.device) alone, behind \(unlock.name), to sign you in \(unlock.how).")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            #else
+            Text("Sign in once and your login is kept on this \(SavedLogin.device) alone, behind \(unlock.name), to sign you in \(unlock.how) after that.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            #endif
         }
         if let saved, filling != .asking, filling != .sent, page.url?.path().hasPrefix("/login") == true {
             HStack(spacing: 8) {
-                Button(saved.isEmpty ? "Sign In with Face ID" : "Sign In as \(saved)", systemImage: "faceid") { useSaved() }
+                Button(saved.isEmpty ? "Sign In with \(unlock.name)" : "Sign In as \(saved)", systemImage: unlock.symbol) { useSaved() }
                     .buttonStyle(PillButtonStyle(compact: true))
                 Button("Forget", role: .destructive) {
                     SavedLogin.forget()
@@ -237,21 +233,14 @@ struct ManageBacSignIn: View {
             }
             .padding(.top, 4)
         }
-        #else
-        Text("Your password goes to ManageBac, not to Timetable. Tick \u{201C}Remember me\u{201D} to stay signed in.")
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-        #endif
     }
 
-    #if os(iOS)
-    /// Face ID, then the kept login into the form and off to ManageBac.
+    /// Face ID or Touch ID, then the kept login into the form and off to ManageBac.
     private func useSaved() {
         filling = .asking
         Task {
             guard let login = await SavedLogin.read() else {
-                // Face ID turned down, or the login is gone: the form is there to type in
+                // Face ID or Touch ID turned down, or the login is gone: the form is there to type in
                 saved = SavedLogin.name
                 filling = .done
                 return
@@ -279,34 +268,28 @@ struct ManageBacSignIn: View {
         filling = .done
         turnedDown = true
     }
-    #endif
 }
 
 /// The sign-in sheet's web page, with the scripts it runs.
 @MainActor
 private final class SignInPage {
     let page: WebPage
-    #if os(iOS)
     let catcher: LoginCatcher
-    #endif
 
     init() {
         let configuration = WebPage.Configuration()
         let scripts = configuration.userContentController
         scripts.addUserScript(
             WKUserScript(source: ManageBacSignIn.autofill, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
-        #if os(iOS)
         let catcher = LoginCatcher()
         self.catcher = catcher
         scripts.addUserScript(
             WKUserScript(source: ManageBacSignIn.catching, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: .defaultClient))
         scripts.add(catcher, contentWorld: .defaultClient, name: "manageBacLogin")
-        #endif
         page = WebPage(configuration: configuration)
     }
 }
 
-#if os(iOS)
 /// Hears what the sign-in form sent, from ManageBac's own page and nowhere else.
 @MainActor
 private final class LoginCatcher: NSObject, WKScriptMessageHandler {
@@ -324,9 +307,9 @@ private final class LoginCatcher: NSObject, WKScriptMessageHandler {
     }
 }
 
-/// The ManageBac login, kept in the phone's keychain: on this phone alone
-/// (never in iCloud, nor in a backup), only while the phone has a passcode,
-/// and read only after Face ID or the passcode.
+/// The ManageBac login, kept in the keychain: on this device alone (never
+/// in iCloud, nor in a backup), only while it has a passcode or password,
+/// and read only after Face ID or Touch ID, or that passcode or password.
 enum SavedLogin {
     struct Login {
         var name: String
@@ -336,9 +319,37 @@ enum SavedLogin {
     }
 
     private static var item: [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword,
-         kSecAttrService as String: "com.tigercho.ManageBacTimetable.managebac"]
+        var item: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
+                                   kSecAttrService as String: "com.tigercho.ManageBacTimetable.managebac"]
+        #if os(macOS)
+        // the iPhone's kind of keychain, which the Mac's older file keychain isn't: the only one that keeps an item behind Touch ID
+        item[kSecUseDataProtectionKeychain as String] = true
+        #endif
+        return item
     }
+
+    /// What unlocks the kept login here, its symbol, and how it signs you in.
+    static let unlock: (name: String, symbol: String, how: String) = {
+        let context = LAContext()
+        _ = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+        switch context.biometryType {
+        case .faceID: return ("Face ID", "faceid", "with one look")
+        case .touchID: return ("Touch ID", "touchid", "with one touch")
+        case .opticID: return ("Optic ID", "opticid", "with one look")
+        default:
+            #if os(macOS)
+            return ("your Mac's password", "key.fill", "with your Mac's password")
+            #else
+            return ("your passcode", "key.fill", "with your passcode")
+            #endif
+        }
+    }()
+
+    #if os(macOS)
+    static let device = "Mac"
+    #else
+    @MainActor static var device: String { UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone" }
+    #endif
 
     static func save(_ login: Login) {
         forget()
@@ -354,8 +365,8 @@ enum SavedLogin {
         ManageBac.log.notice("keeping the login: \(status == errSecSuccess ? "kept" : "not kept, \(status)", privacy: .public)")
     }
 
-    /// Whose login is kept, asked without Face ID: nil when none is, "" when
-    /// the keychain will say there is one but not whose.
+    /// Whose login is kept, asked without Face ID or Touch ID: nil when none
+    /// is, "" when the keychain will say there is one but not whose.
     static var name: String? {
         let context = LAContext()
         context.interactionNotAllowed = true
@@ -366,11 +377,11 @@ enum SavedLogin {
         switch SecItemCopyMatching(query as CFDictionary, &found) {
         case errSecSuccess: return (found as? [String: Any])?[kSecAttrAccount as String] as? String ?? ""
         case errSecItemNotFound: return nil
-        default: return ""  // there, but not to be looked at without Face ID
+        default: return ""  // there, but not to be looked at without Face ID or Touch ID
         }
     }
 
-    /// The kept login, after Face ID (or the passcode); nil when it was turned down or there is none.
+    /// The kept login, after Face ID or Touch ID (or the passcode or password); nil when it was turned down or there is none.
     static func read() async -> Login? {
         let item = item
         return await Task.detached { () -> Login? in
@@ -400,7 +411,6 @@ enum SavedLogin {
         SecItemDelete(item as CFDictionary)
     }
 }
-#endif
 
 /* Where ManageBac is read from, out of sight. The phone puts a web page
    that is in no window to sleep before it has finished loading, so the page

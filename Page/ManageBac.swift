@@ -7,8 +7,8 @@ import WebKit
 
    Signing in is done on ManageBac's own page, in a web view inside the app
    (ManageBacSignIn). What the app keeps is the session ManageBac hands back,
-   in the web view's own cookie store; on the phone, also the login that got
-   in, in the keychain behind Face ID (SavedLogin), and nowhere else. With the
+   in the web view's own cookie store; and the login that got in, in the
+   keychain behind Face ID or Touch ID (SavedLogin), and nowhere else. With the
    session it reads what the website reads:
 
    - /student/events.json, the feed ManageBac's calendar draws from: every
@@ -141,7 +141,7 @@ final class Homework {
     }
 
     /// Forget the session and everything read with it. A login kept behind
-    /// Face ID stays, to sign in with again (`SavedLogin`).
+    /// Face ID or Touch ID stays, to sign in with again (`SavedLogin`).
     func signOut() async {
         let store = WKWebsiteDataStore.default().httpCookieStore
         for cookie in await store.allCookies() where cookie.domain.hasSuffix("managebac.com") {

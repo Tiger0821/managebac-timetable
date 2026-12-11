@@ -45,6 +45,10 @@
   lights the west end of 1F's long wing for it.
 - "Colour" is spelled "color" in the app.
 - Pulling the page down past the top no longer floods the top with light.
+- Touch ID signs you in to ManageBac on the Mac, as Face ID does on the
+  iPhone: sign in once and the login is kept in the Mac's keychain, on
+  that Mac alone, and the next sign-in is filled in and sent after one
+  touch. "Forget" in the sign-in sheet drops it.
 
 ## 2.4 — Glow: the light is alive
 
